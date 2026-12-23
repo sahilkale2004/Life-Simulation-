@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070a0f" />
+    <title>Crease &amp; Crown — Pro Cricketer Life Simulator</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- Inline SVG icon sprite (clean Lucide-style vector icons) -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-trophy" viewBox="0 0 24 24">
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+        <path d="M4 22h16" />
+        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+      </symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24">
+        <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+      </symbol>
+      <symbol id="i-briefcase" viewBox="0 0 24 24">
+        <rect width="20" height="14" x="2" y="7" rx="2" />
+        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="i-bar-chart" viewBox="0 0 24 24">
+        <line x1="12" x2="12" y1="20" y2="10" />
+        <line x1="18" x2="18" y1="20" y2="4" />
+        <line x1="6" x2="6" y1="20" y2="16" />
+      </symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24">
+        <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+        <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+      </symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+      </symbol>
+      <symbol id="i-smile" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+        <line x1="9" x2="9.01" y1="9" y2="9" />
+        <line x1="15" x2="15.01" y1="9" y2="9" />
+      </symbol>
+      <symbol id="i-flame" viewBox="0 0 24 24">
+        <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+      </symbol>
+      <symbol id="i-brain" viewBox="0 0 24 24">
+        <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+        <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="M12 5v14" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" x2="12" y1="15" y2="3" />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" x2="12" y1="3" y2="15" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+      </symbol>
+      <symbol id="i-award" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="6" />
+        <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+      </symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+        <path d="M21 3v5h-5" />
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+        <path d="M8 16H3v5" />
+      </symbol>
+      <symbol id="i-cricket" viewBox="0 0 24 24">
+        <path d="M14.5 4.5 19.5 9.5" />
+        <path d="M16 3 21 8l-9 9-5-5 9-9Z" />
+        <path d="M7 14 3 21" />
+        <circle cx="19" cy="19" r="2.2" />
+      </symbol>
+      <symbol id="i-map-pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+        <circle cx="12" cy="10" r="3" />
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+        <path d="M2 12h20" />
+      </symbol>
+    </svg>
+
+    <div class="app-shell">
+      <!-- ==================== START / CREATE SCREEN ==================== -->
+      <section id="startScreen" class="screen start-screen active" aria-label="Create your cricketer">
+        <div class="start-hero">
+          <div class="brand-badge">
+            <svg class="icon"><use href="#i-cricket" /></svg>
+            <span>REAL-LIFE SIM</span>
+          </div>
+          <h1>Crease <span>&amp;</span> Crown</h1>
+          <p class="hero-sub">
+            Start at age 5 in the street. Earn your U-19 cap, survive franchise mega-auctions, chase World Cups,
+            handle fame, scandals, love, and legacy.
+          </p>
+        </div>
+
+        <div id="resumeBanner" class="resume-banner hidden">
+          <div class="resume-info">
+            <span class="resume-label">Saved Career Found</span>
+            <strong id="resumeSummary">—</strong>
+          </div>
+          <button id="resumeBtn" class="btn btn-emerald" type="button">Continue</button>
+        </div>
+
+        <form id="createForm" class="card create-card">
+          <div class="card-section-title">
+            <svg class="icon"><use href="#i-globe" /></svg>
+            <h2>Choose Your Cricket Nation</h2>
+          </div>
+          <div id="countryGrid" class="country-grid" role="radiogroup" aria-label="Cricket nation"></div>
+
+          <div class="form-row two-col">
+            <label class="field">
+              <span>Player Name</span>
+              <div class="input-with-btn">
+                <input id="playerName" type="text" maxlength="28" required placeholder="e.g. Aarav Sharma" />
+                <button id="randNameBtn" class="icon-btn" type="button" title="Random name" aria-label="Generate random name">
+                  <svg class="icon"><use href="#i-refresh" /></svg>
+                </button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Hometown</span>
+              <select id="citySelect"></select>
+            </label>
+          </div>
+
+          <div class="card-section-title">
+            <svg class="icon"><use href="#i-cricket" /></svg>
+            <h2>Playing Role &amp; Style</h2>
+          </div>
+          <div id="roleGrid" class="role-grid" role="radiogroup" aria-label="Playing role"></div>
+
+          <div class="form-row two-col">
+            <label class="field">
+              <span>Batting Hand</span>
+              <select id="batHand">
+                <option value="Right-hand">Right-hand bat</option>
+                <option value="Left-hand">Left-hand bat</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Bowling Style</span>
+              <select id="bowlStyle">
+                <option value="Right-arm fast">Right-arm fast</option>
+                <option value="Right-arm fast-medium">Right-arm fast-medium</option>
+                <option value="Left-arm fast">Left-arm fast</option>
+                <option value="Right-arm off-spin">Right-arm off-spin</option>
+                <option value="Right-arm leg-spin">Right-arm leg-spin</option>
+                <option value="Left-arm orthodox">Left-arm orthodox</option>
+                <option value="Left-arm wrist-spin">Left-arm wrist-spin</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="form-row two-col">
+            <label class="field">
+              <span>Family Background</span>
+              <select id="bgSelect">
+                <option value="working">Working Class (Gritty Hustler)</option>
+                <option value="middle" selected>Middle Class (Balanced Support)</option>
+                <option value="cricket">Cricket Family (Academy Connections)</option>
+                <option value="wealthy">Wealthy Family (Elite Gear &amp; Pressure)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Starting Age</span>
+              <select id="startAge">
+                <option value="5" selected>Age 5 — Gully &amp; Childhood</option>
+                <option value="14">Age 14 — Academy Prodigy</option>
+                <option value="18">Age 18 — Domestic Debut Ready</option>
+              </select>
+            </label>
+          </div>
+
+          <button class="btn btn-primary btn-lg start-submit" type="submit">
+            <svg class="icon"><use href="#i-zap" /></svg>
+            <span>Start Your Cricket Life</span>
+          </button>
+          <div class="start-footer-actions">
+            <button id="importStartBtn" class="btn-link" type="button">
+              <svg class="icon"><use href="#i-upload" /></svg>
+              <span>Import Save File (.json)</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== MAIN GAME SCREEN (BitLife-style layout) ==================== -->
+      <section id="gameScreen" class="screen game-screen" aria-label="Cricket career simulator">
+        <!-- Iconic Red-Orange Top Brand Bar -->
+        <header class="bl-topbar">
+          <button id="settingsBtn" class="bl-menu-btn" type="button" title="Menu &amp; Saves" aria-label="Menu and saves">
+            <span></span><span></span><span></span>
+          </button>
+          <div class="bl-logo">
+            <span class="bl-logo-icon" aria-hidden="true">
+              <svg class="icon"><use href="#i-cricket" /></svg>
+            </span>
+            <span class="bl-logo-text">CREASE<em>&amp;</em>CROWN</span>
+          </div>
+          <button class="bl-mod-btn" data-panel="mod" type="button" title="Open Mod Menu">MOD</button>
+        </header>
+
+        <!-- Light Blue-Gray Profile Strip -->
+        <div class="bl-profile-strip">
+          <div class="bl-profile-left">
+            <div id="avatarBadge" class="avatar-badge" aria-hidden="true">AS</div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <h1 id="hudName">—</h1>
+                <span id="hudFlag" class="flag-pill">IND</span>
+                <button class="bl-info-btn" data-panel="stats" type="button" title="Stats &amp; Legacy" aria-label="Stats and legacy">i</button>
+              </div>
+              <p id="hudSubtitle" class="player-sub">Age 5 · Gully Cricket</p>
+            </div>
+          </div>
+
+          <div class="bank-pill">
+            <strong id="hudCash">$0</strong>
+            <span class="bank-label">Bank Balance</span>
+          </div>
+        </div>
+
+        <!-- Subtle Status Chips Strip -->
+        <div class="status-strip">
+          <div class="stage-line">
+            <span id="hudStage" class="chip chip-emerald">Gully Cricket</span>
+            <span id="hudTeam" class="chip chip-subtle">Local Street XI</span>
+            <span id="hudInjury" class="chip chip-danger hidden">Injured</span>
+            <span id="hudCaptain" class="chip chip-gold hidden">Captain</span>
+          </div>
+          <div class="ratings-row">
+            <span id="hudYear" class="bl-year-chip">2026</span>
+            <div class="rating-pill"><span class="k">OVR</span><strong id="hudOvr">28</strong></div>
+            <div class="rating-pill"><span class="k">FAME</span><strong id="hudFame">0</strong></div>
+          </div>
+        </div>
+
+        <!-- Main Scrollable White Journal Timeline -->
+        <main id="timelinePane" class="timeline-pane" aria-live="polite">
+          <div id="seasonHighlight" class="season-banner hidden"></div>
+          <div id="timelineLog" class="timeline-log"></div>
+        </main>
+
+        <!-- Slim Quick-Access Strip for Cricket Empire & Social -->
+        <div class="empire-strip" role="navigation" aria-label="Empire and social shortcuts">
+          <button class="pill-nav" data-panel="portfolio" type="button">🗂️ My Assets</button>
+          <button class="pill-nav" data-panel="empire" type="button">🏢 Empire</button>
+          <button class="pill-nav" data-panel="streaming" type="button">📺 Streaming</button>
+          <button class="pill-nav" data-panel="labs" type="button">🎯 Labs</button>
+          <button class="pill-nav" data-panel="zocial" type="button">📸 Social</button>
+          <button class="pill-nav" data-panel="world" type="button">🌍 World</button>
+          <button class="pill-nav" data-panel="stats" type="button">📊 Stats</button>
+        </div>
+
+        <!-- Iconic Deep Teal Action Dock with Giant Raised Green + Age Button -->
+        <nav class="action-dock" aria-label="Game actions">
+          <button class="dock-btn" data-panel="career" type="button">
+            <span class="dock-circle dc-orange"><svg class="icon"><use href="#i-cricket" /></svg></span>
+            <span>Career</span>
+          </button>
+          <button class="dock-btn" data-panel="money" type="button">
+            <span class="dock-circle dc-teal"><svg class="icon"><use href="#i-wallet" /></svg></span>
+            <span>Assets</span>
+          </button>
+
+          <button id="ageUpBtn" class="age-btn" type="button" title="Advance 1 year (Enter)">
+            <svg class="icon"><use href="#i-plus" /></svg>
+            <span id="ageBtnLabel">Age</span>
+          </button>
+
+          <button class="dock-btn" data-panel="relations" type="button">
+            <span class="dock-circle dc-teal"><svg class="icon"><use href="#i-heart" /></svg></span>
+            <span>Relationships</span>
+          </button>
+          <button class="dock-btn" data-panel="activities" type="button">
+            <span class="dock-circle dc-teal"><svg class="icon"><use href="#i-zap" /></svg></span>
+            <span>Activities</span>
+          </button>
+        </nav>
+
+        <!-- Bottom Horizontal BitLife Stat Bars (Pure White Background) -->
+        <div class="bars-grid">
+          <div class="bar-item">
+            <div class="bar-label">
+              <span id="warnHappy" class="bl-warn-ico hidden">▲</span>
+              <span>Happiness</span>
+            </div>
+            <div class="bar-track"><div id="barHappy" class="bar-fill fill-bl-green"></div><b id="valHappy" class="bar-pct">85%</b></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-label">
+              <span id="warnHealth" class="bl-warn-ico hidden">▲</span>
+              <span>Health</span>
+            </div>
+            <div class="bar-track"><div id="barHealth" class="bar-fill fill-bl-green"></div><b id="valHealth" class="bar-pct">90%</b></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-label">
+              <span id="warnForm" class="bl-warn-ico hidden">▲</span>
+              <span>Form</span>
+            </div>
+            <div class="bar-track"><div id="barForm" class="bar-fill fill-bl-green"></div><b id="valForm" class="bar-pct">60%</b></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-label">
+              <span id="warnMind" class="bl-warn-ico hidden">▲</span>
+              <span>Discipline</span>
+            </div>
+            <div class="bar-track"><div id="barMind" class="bar-fill fill-bl-green"></div><b id="valMind" class="bar-pct">65%</b></div>
+          </div>
+        </div>
+        <!-- hidden legacy refs kept harmlessly -->
+        <span id="hudHealth" class="hidden">90</span>
+        <span id="hudForm" class="hidden">60</span>
+      </section>
+    </div>
+
+    <!-- ==================== SLIDE-UP SHEET MODAL (Tabs) ==================== -->
+    <div id="sheetBackdrop" class="backdrop hidden" aria-hidden="true">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <div class="sheet-head">
+          <h2 id="sheetTitle">Panel</h2>
+          <button id="sheetClose" class="icon-btn" type="button" aria-label="Close panel">
+            <svg class="icon"><use href="#i-x" /></svg>
+          </button>
+        </div>
+        <div id="sheetBody" class="sheet-body"></div>
+      </div>
+    </div>
+
+    <!-- ==================== DECISION / EVENT / MATCH / AUCTION MODAL ==================== -->
+    <div id="eventBackdrop" class="backdrop backdrop-strong hidden" aria-hidden="true">
+      <div id="eventModal" class="event-modal" role="dialog" aria-modal="true" aria-labelledby="eventTitle">
+        <div class="event-head">
+          <span id="eventTag" class="chip chip-sky">Life Event</span>
+          <span id="eventAge" class="event-age">Age 12</span>
+        </div>
+        <h2 id="eventTitle" class="event-title">—</h2>
+        <div id="eventBody" class="event-body"></div>
+        <div id="eventChoices" class="event-choices"></div>
+      </div>
+    </div>
+
+    <!-- Toast container -->
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+    <!-- Hidden file input for save import -->
+    <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

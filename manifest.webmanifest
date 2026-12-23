@@ -1,0 +1,10 @@
+{
+  "name": "Crease & Crown — Pro Cricketer Life Sim",
+  "short_name": "Crease & Crown",
+  "description": "Hyper-realistic BitLife-style Pro Cricketer Career, Empire, Dynasty & Life Simulator.",
+  "start_url": "./launcher/index.html",
+  "display": "standalone",
+  "background_color": "#f13b1f",
+  "theme_color": "#f13b1f",
+  "orientation": "portrait"
+}

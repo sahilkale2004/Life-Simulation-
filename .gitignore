@@ -1,0 +1,7 @@
+# Android build artifacts & private signing keystore
+android_apk/build/
+android_apk/*.keystore
+android_apk/assets/web/
+*.log
+.DS_Store
+Thumbs.db

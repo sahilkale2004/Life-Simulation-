@@ -1,0 +1,131 @@
+/* Crease & Crown APK Launcher — Crisp BitLife-inspired light shell */
+:root {
+  --red: #f13b1f;
+  --yellow: #ffe22e;
+  --teal: #006483;
+  --green: #148b2d;
+  --amber: #c47a00;
+  --danger: #d93025;
+  --bg: #f1f5f8;
+  --card: #ffffff;
+  --line: #d6e0e8;
+  --ink: #1f2d37;
+  --muted: #5d6e7a;
+  --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #dfe6ec; font-family: var(--sans); color: var(--ink); }
+
+.launcher {
+  width: 100%;
+  max-width: 600px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  box-shadow: 0 0 40px rgba(0, 35, 55, 0.16);
+}
+
+.l-topbar {
+  background: linear-gradient(180deg, #f54527, var(--red));
+  padding: max(16px, env(safe-area-inset-top)) 16px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.l-brand { display: flex; align-items: center; gap: 11px; }
+.l-mark {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #fff; display: grid; place-items: center; font-size: 22px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.l-topbar h1 {
+  margin: 0; font-size: 21px; font-weight: 900; letter-spacing: 0.03em;
+  color: var(--yellow); text-shadow: 0 2px 0 rgba(120, 20, 0, 0.35);
+}
+.l-topbar h1 em { font-style: normal; color: #fff; }
+.l-sub { margin: 2px 0 0; font-size: 11px; font-weight: 700; opacity: 0.92; letter-spacing: 0.04em; text-transform: uppercase; }
+
+.l-refresh {
+  padding: 7px 12px; border-radius: 999px;
+  border: 2px solid #fff; background: rgba(0, 0, 0, 0.18);
+  color: #fff; font-weight: 800; font-size: 12px; cursor: pointer;
+}
+.l-refresh:hover { background: rgba(0, 0, 0, 0.32); }
+
+.l-body {
+  flex: 1;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.l-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 500px) {
+  .l-grid { grid-template-columns: 1fr; }
+}
+
+.l-card {
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 14px;
+  box-shadow: 0 2px 8px rgba(0, 40, 60, 0.04);
+}
+.l-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--teal);
+}
+.l-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
+.l-badge { font-family: var(--mono); font-size: 11.5px; padding: 2px 7px; border-radius: 6px; background: #eef3f6; color: var(--teal); }
+.l-badge[data-state="ok"] { background: #e3f5e7; color: var(--green); }
+.l-badge[data-state="update"] { background: #fff3d6; color: var(--amber); }
+.l-badge[data-state="error"] { background: #fdeaea; color: var(--danger); }
+.l-badge[data-state="checking"] { background: #e3f3f7; color: var(--teal); }
+.l-note { margin: 7px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+.l-changes { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+.l-update-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #fff9e6; border-color: #eab308;
+}
+.l-btn-update {
+  padding: 10px 14px; border-radius: 10px; border: none;
+  background: var(--amber); color: #fff; font-weight: 800; cursor: pointer;
+}
+
+.hidden { display: none !important; }
+
+.l-foot {
+  padding: 14px 16px max(18px, env(safe-area-inset-bottom));
+  background: var(--teal);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.l-enter {
+  width: 100%; max-width: 440px;
+  padding: 15px 20px; border-radius: 999px;
+  border: 3px solid #fff;
+  background: radial-gradient(circle at 50% 25%, #2db246, var(--green));
+  color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 0.06em;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.l-enter:hover { filter: brightness(1.06); }
+.l-hint { margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.85); font-family: var(--mono); }

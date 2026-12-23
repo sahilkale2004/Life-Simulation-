@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f13b1f" />
+    <title>Crease &amp; Crown — Launcher</title>
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="stylesheet" href="launcher.css" />
+  </head>
+  <body>
+    <main class="launcher">
+      <header class="l-topbar">
+        <div class="l-brand">
+          <span class="l-mark" aria-hidden="true">🏏</span>
+          <div>
+            <h1>CREASE <em>&amp;</em> CROWN</h1>
+            <p class="l-sub">Pro Cricketer Life Sim · APK Launcher</p>
+          </div>
+        </div>
+        <button id="checkBtn" class="l-refresh" type="button" title="Check for updates">↻ Check</button>
+      </header>
+
+      <section class="l-body">
+        <div class="l-grid" aria-label="Launcher status">
+          <article class="l-card">
+            <h2>UPDATE STATUS</h2>
+            <div class="l-row">
+              <span>Status:</span>
+              <strong id="updateState" class="l-badge" data-state="checking">CHECKING…</strong>
+            </div>
+            <p id="updateNote" class="l-note">Checking remote manifest…</p>
+          </article>
+
+          <article class="l-card">
+            <h2>BUILD &amp; STORAGE</h2>
+            <div class="l-row">
+              <span>Installed:</span>
+              <strong id="buildState" class="l-badge" data-state="ok">v1.0.0</strong>
+            </div>
+            <p id="storageNote" class="l-note">Calculating bundle size…</p>
+          </article>
+
+          <article class="l-card">
+            <h2>SAVED DYNASTIES</h2>
+            <div class="l-row">
+              <span>Slots Found:</span>
+              <strong id="savesState" class="l-badge" data-state="ok">0</strong>
+            </div>
+            <p id="savesNote" class="l-note">Same-origin saves survive every update.</p>
+          </article>
+        </div>
+
+        <article class="l-card l-wide">
+          <h2>WHAT'S NEW / CHANGELOG</h2>
+          <ul id="changesList" class="l-changes"></ul>
+        </article>
+
+        <article id="updateActionBox" class="l-card l-update-box hidden">
+          <div>
+            <strong id="updateBoxTitle">New Version Available!</strong>
+            <p id="updateBoxSub" class="l-note">Refresh cached files to get the latest build immediately.</p>
+          </div>
+          <button id="applyUpdateBtn" class="l-btn-update" type="button">Apply Update</button>
+        </article>
+      </section>
+
+      <footer class="l-foot">
+        <button id="enterBtn" class="l-enter" type="button">
+          <span id="enterLabel">PLAY CREASE &amp; CROWN</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <p id="enterHint" class="l-hint">Press Enter to launch · Offline-ready</p>
+      </footer>
+    </main>
+
+    <script src="launcher-config.js"></script>
+    <script src="launcher.js"></script>
+  </body>
+</html>
