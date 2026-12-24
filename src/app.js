@@ -77,6 +77,27 @@ import { buildSocialDramaEvent, refreshBrandDms } from "./socialSim.js";
 import { buildRealismEvent, ensureRealismFields, tickRealismYear } from "./realismSim.js";
 import { buildMediaDramaEvent, tickMediaYear } from "./mediaDrama.js";
 import { deleteSlot, listSaveSlots, loadFromSlot, saveAsNewSlot, saveToSlot } from "./saves.js";
+import { isSoundEnabled, playBatHit, playFanfare, playGavelSound, playWicketSound, setSoundEnabled } from "./audioFx.js";
+import {
+  ACHIEVEMENTS,
+  EXTRA_LEAGUES,
+  WORLD_RECORDS,
+  buildDeepCricketEvent,
+  buildRetentionEvent,
+  ensureDeepFields,
+  evaluateRecordsAndAchievements,
+} from "./cricketDepth.js";
+import {
+  RELOCATE_HUBS,
+  STOCK_TICKERS,
+  VIP_AUCTIONS,
+  ensureStockPrices,
+  getPortfolioStockValueUsd,
+  runCoachingSeasonAction,
+  runForGovernanceOffice,
+  tickStockMarketYear,
+  trainChildSkill,
+} from "./marketsAndSociety.js";
 
 let state = null;
 let activePanel = null;
@@ -457,7 +478,7 @@ function ageUp() {
     return true;
   });
 
-  // Real-life Economy Cycle tick + Market-adjusted asset appreciation/depreciation + Business staff tick
+  // Real-life Economy Cycle tick + Market-adjusted asset appreciation/depreciation + Business staff tick + Stock Market
   tickEconomyYear(state);
   const market = getMarketCycle(state);
   state.assets.forEach((a) => {
@@ -467,6 +488,8 @@ function ageUp() {
     }
   });
   tickBusinessesYear(state, market.bizMult);
+  const divPaid = tickStockMarketYear(state, market.id);
+  if (divPaid >= 15000) addLog(state, `📈 Stock dividends deposited: <strong>+${formatMoney(divPaid, p.countryId)}</strong>.`, "good", "Dividends");
 
   // Billionaire milestone!
   if (getNetWorthUsd(state) >= 1000000000 && !state.career.milestones.billionaire) {
@@ -513,6 +536,11 @@ function ageUp() {
   tickEmpireYear(state);
   tickMediaYear(state);
   syncOvr(state);
+  const newUnlocks = evaluateRecordsAndAchievements(state);
+  if (newUnlocks.length) {
+    playFanfare();
+    toast(`Unlocked: ${newUnlocks[0]}!`, "gold");
+  }
 
   // Franchise Auction check
   const canAuction =
@@ -527,9 +555,13 @@ function ageUp() {
     cr.lastAuctionYear = state.year;
     queueModal({ type: "auction", data: createAuctionOffer(state) });
   } else if (!state.retired && cr.franchiseTeam && cr.franchiseYearsLeft === 0) {
-    addLog(state, `Your ${c.franchiseLeague} contract with <strong>${cr.franchiseTeam}</strong> concluded. Entering the next auction pool!`, "neutral", c.franchiseLeague);
-    cr.franchiseTeam = null;
-    cr.franchiseSalaryUsd = 0;
+    if (p.ovr >= 74 && Math.random() < 0.55) {
+      queueModal({ type: "event", data: buildRetentionEvent(state, cr.franchiseTeam, cr.franchiseSalaryUsd) });
+    } else {
+      addLog(state, `Your ${c.franchiseLeague} contract with <strong>${cr.franchiseTeam}</strong> concluded. Entering the next auction pool!`, "neutral", c.franchiseLeague);
+      cr.franchiseTeam = null;
+      cr.franchiseSalaryUsd = 0;
+    }
   }
 
   // Random injury chance
@@ -574,6 +606,10 @@ function ageUp() {
   if (!state.retired && p.age >= 17 && Math.random() < 0.2) {
     const re = buildRealismEvent(state);
     if (re) queueModal({ type: "event", data: re });
+  }
+  if (!state.retired && p.age >= 18 && Math.random() < 0.24) {
+    const dc = buildDeepCricketEvent(state);
+    if (dc) queueModal({ type: "event", data: dc });
   }
   if (p.age >= 18 && (p.fame >= 15 || (state.media && state.media.secretAffair)) && Math.random() < (state.media?.secretAffair ? 0.52 : 0.22)) {
     const md = buildMediaDramaEvent(state);
@@ -785,6 +821,7 @@ function showEventModal(ev) {
 }
 
 function showAuctionModal(auc) {
+  playGavelSound();
   const c = getCountry(state.player.countryId);
   $("eventTag").textContent = `${auc.league} Mega Auction`;
   $("eventTag").className = "chip chip-gold";
@@ -915,6 +952,10 @@ function showMatchModal(moment) {
       b.innerHTML = `<strong>${t.label}</strong><span>${t.sub}</span>`;
       b.addEventListener("click", () => {
         playKeyOverBall(state, moment, t.id);
+        const lastBall = moment.ballsLog[moment.ballsLog.length - 1];
+        if (lastBall === "W") playWicketSound();
+        else if (lastBall === "4" || lastBall === "6") playBatHit(true);
+        else playBatHit(false);
         renderMatch();
       });
       choicesEl.appendChild(b);
@@ -1174,10 +1215,31 @@ function renderSheetPanel(panel) {
       .join("");
 
     if (state.retired) {
+      const dp = ensureDeepFields(state);
       body.innerHTML = `
         <div class="panel-section">
+          <h3>Active Post-Retirement Career &amp; Governance</h3>
+          <p style="margin:0;font-size:12.5px;color:var(--muted)">
+            Role: <strong>${esc(state.postCareer ? state.postCareer.name : "Retired Legend")}</strong>
+            ${dp.governanceRole ? ` · <span class="chip chip-gold">${dp.governanceRole === "icc_chair" ? "ICC Chairman" : `${c.board} President`}</span>` : ""}
+          </p>
+          <div class="action-list">
+            <button class="action-row" id="activeCoachBtn" ${state.flags.usedActionsThisYear.coach_season ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Coach &amp; Manage Matchday Tactics</strong><span>Lead a squad through the season for bonuses &amp; rep</span></div>
+              <div class="action-row-meta">${state.flags.usedActionsThisYear.coach_season ? "Coached" : "Manage →"}</div>
+            </button>
+            <button class="action-row" id="runBoardPresBtn" ${dp.governanceRole || p.fame < 55 || p.reputation < 60 ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Run for ${c.board} President</strong><span>Need 55 Fame &amp; 60 Rep · +${formatMoney(350000, p.countryId)}/yr</span></div>
+              <div class="action-row-meta">${dp.governanceRole === "board_pres" ? "Elected ✓" : "Elect"}</div>
+            </button>
+            <button class="action-row" id="runIccChairBtn" ${dp.governanceRole === "icc_chair" || p.fame < 75 || p.reputation < 70 ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Run for ICC Chairman</strong><span>Need 75 Fame &amp; 70 Rep · +${formatMoney(650000, p.countryId)}/yr</span></div>
+              <div class="action-row-meta">${dp.governanceRole === "icc_chair" ? "Chair ✓" : "Elect"}</div>
+            </button>
+          </div>
+        </div>
+        <div class="panel-section">
           <h3>Post-Retirement Role</h3>
-          <p style="margin:0;font-size:12.5px;color:var(--muted)">Current: <strong>${esc(state.postCareer ? state.postCareer.name : "Enjoying Retirement")}</strong></p>
           <div class="action-list">
             ${POST_CAREER_PATHS.map((job) => {
               const locked = p.fame < job.minFame;
@@ -1192,6 +1254,25 @@ function renderSheetPanel(panel) {
             }).join("")}
           </div>
         </div>`;
+      const acb = $("activeCoachBtn");
+      if (acb) acb.onclick = () => {
+        if (!useActionOnce("coach_season")) return;
+        const res = runCoachingSeasonAction(state);
+        if (res) toast(res.msg, res.tone);
+        saveGame(state); renderAll();
+      };
+      const rbp = $("runBoardPresBtn");
+      if (rbp) rbp.onclick = () => {
+        const res = runForGovernanceOffice(state, "board_pres");
+        if (res) toast(res.msg, res.tone);
+        saveGame(state); renderAll();
+      };
+      const ric = $("runIccChairBtn");
+      if (ric) ric.onclick = () => {
+        const res = runForGovernanceOffice(state, "icc_chair");
+        if (res) toast(res.msg, res.tone);
+        saveGame(state); renderAll();
+      };
       body.querySelectorAll("[data-postjob]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const job = POST_CAREER_PATHS.find((j) => j.id === btn.dataset.postjob);
@@ -1268,6 +1349,20 @@ function renderSheetPanel(panel) {
         </div>
       </div>
       <div class="panel-section">
+        <h3>Overseas T20 League Hopping (NOCs)</h3>
+        <div class="action-list">
+          ${EXTRA_LEAGUES.map((lg) => {
+            const dp = ensureDeepFields(state);
+            const played = (dp.extraLeaguesThisYear || []).includes(lg.id);
+            const locked = p.ovr < lg.minOvr || p.age < 18 || p.suspensionYears > 0 || !!p.injury;
+            return `<button class="action-row" data-extralg="${lg.id}" ${played || locked ? "disabled" : ""}>
+              <div class="action-row-main"><strong>${lg.name}</strong><span>+${lg.matches} T20s, stats &amp; ${formatMoney(lg.payUsd, p.countryId)} (adds fatigue)</span></div>
+              <div class="action-row-meta">${played ? "Played" : locked ? `OVR ${lg.minOvr}+` : "Fly & Play"}</div>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>
+      <div class="panel-section">
         <h3>Live Action</h3>
         <div class="action-list">
           <button class="action-row" id="manualMatchBtn" ${p.age < 12 || p.suspensionYears > 0 || state.flags.usedActionsThisYear.manual_match ? "disabled" : ""}>
@@ -1338,6 +1433,34 @@ function renderSheetPanel(panel) {
         toast(`Retired from ${fmt.toUpperCase()}!`, "gold");
         saveGame(state);
         renderAll();
+      });
+    });
+    body.querySelectorAll("[data-extralg]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const lg = EXTRA_LEAGUES.find((x) => x.id === btn.dataset.extralg);
+        const dp = ensureDeepFields(state);
+        if (!lg || (dp.extraLeaguesThisYear || []).includes(lg.id)) return;
+        // BCCI NOC realism: active Indian national players face strict NOC refusal!
+        if (p.countryId === "IND" && state.career.nationalCap && !state.retired && Math.random() < 0.72) {
+          addLog(state, `BCCI denied your NOC request to play in ${lg.name} to protect workload.`, "bad", "NOC Denied");
+          dp.extraLeaguesThisYear.push(lg.id);
+          toast("BCCI denied overseas NOC!", "bad");
+          saveGame(state); renderAll();
+          return;
+        }
+        dp.extraLeaguesThisYear.push(lg.id);
+        const runs = Math.round(lg.matches * (p.skills.batting * 0.42) * (0.7 + Math.random() * 0.6));
+        const wkts = Math.round(lg.matches * (p.skills.bowling * 0.018) * (0.6 + Math.random() * 0.8));
+        state.stats.franchise.matches += lg.matches;
+        state.stats.franchise.runs += runs;
+        state.stats.franchise.wickets += wkts;
+        p.cashUsd += lg.payUsd;
+        p.careerEarningsUsd += lg.payUsd;
+        p.fame = clamp(p.fame + 3);
+        rm.fatigue = clamp(rm.fatigue + 12);
+        addLog(state, `✈️ Overseas stint in <strong>${lg.name}</strong>: ${runs} runs, ${wkts} wkts · Earned <strong>${formatMoney(lg.payUsd, p.countryId)}</strong>!`, "cricket", "T20 Hop");
+        toast(`Played ${lg.name}! +${formatMoney(lg.payUsd, p.countryId)}`, "gold");
+        saveGame(state); renderAll();
       });
     });
     const mBtn = $("manualMatchBtn");
@@ -1554,6 +1677,7 @@ function renderSheetPanel(panel) {
       <div class="empire-strip" style="padding:2px 0;border-bottom:none;background:transparent">
         ${[
           ["cashflow", "Cashflow"],
+          ["stocks", "Stocks"],
           ["cars", "Cars"],
           ["homes", "Villas & Homes"],
           ["jets", "Jets"],
@@ -1657,6 +1781,70 @@ function renderSheetPanel(panel) {
               .join("")}
           </div>
         </div>` : ""}
+      `;
+    } else if (moneySubTab === "stocks") {
+      const prices = ensureStockPrices(state);
+      const dp = ensureDeepFields(state);
+      const portVal = getPortfolioStockValueUsd(state);
+      const allTickers = [...STOCK_TICKERS];
+      if (state.empire?.streaming?.isPublic) {
+        allTickers.unshift({
+          ticker: state.empire.streaming.ticker,
+          name: `${state.empire.streaming.name} (Your IPO!)`,
+          basePrice: 10,
+          divYield: 0.02,
+        });
+      }
+      sectionHtml = `
+        <div class="mini-stats-grid">
+          <div class="stat-box"><span>Stock Portfolio</span><strong style="color:var(--emerald)">${formatMoney(portVal, p.countryId)}</strong></div>
+          <div class="stat-box"><span>Market Cycle</span><strong style="color:${cycle.color};font-size:12px">${cycle.name}</strong></div>
+          <div class="stat-box"><span>Foundation</span><strong style="font-size:12px">${dp.foundation ? formatMoney(dp.foundation.endowmentUsd, p.countryId) : "None"}</strong></div>
+        </div>
+        <div class="panel-section">
+          <h3>📈 Live Stock &amp; Crypto Exchange</h3>
+          <div class="action-list">
+            ${allTickers.map((stItem) => {
+              const px = prices[stItem.ticker] || stItem.basePrice;
+              const held = dp.stocks[stItem.ticker] || { shares: 0, avgCostUsd: px };
+              const bundleCost = Math.round(px * 100);
+              const val = Math.round(held.shares * px);
+              return `<div class="action-row" style="cursor:default;flex-wrap:wrap">
+                <div class="action-row-main" style="flex:1;min-width:155px">
+                  <strong>$${esc(stItem.ticker)} · ${esc(stItem.name)}</strong>
+                  <span>Price: <b>${formatMoney(px, p.countryId)}</b> · Own ${held.shares} (${formatMoney(val, p.countryId)})</span>
+                </div>
+                <div style="display:flex;gap:5px">
+                  <button class="btn btn-sm btn-emerald" data-buy-stk="${stItem.ticker}" ${p.cashUsd < bundleCost ? "disabled" : ""}>+100 (${formatMoney(bundleCost, p.countryId)})</button>
+                  <button class="btn btn-sm btn-danger" data-sell-stk="${stItem.ticker}" ${held.shares <= 0 ? "disabled" : ""}>Sell All</button>
+                </div>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
+        <div class="panel-section">
+          <h3>🔨 VIP Collector &amp; Estate Auctions</h3>
+          <div class="action-list">
+            ${VIP_AUCTIONS.map((vip) => {
+              const cost = getInflationAdjustedCost(vip.basePriceUsd, state);
+              const owned = state.assets.some((a) => a.id === vip.id);
+              return `<button class="action-row" data-vip-buy="${vip.id}" ${owned || p.cashUsd < cost ? "disabled" : ""}>
+                <div class="action-row-main"><strong>${vip.name}</strong><span>${vip.type} · Rare collectible</span></div>
+                <div class="action-row-meta">${owned ? "Owned ✓" : formatMoney(cost, p.countryId)}</div>
+              </button>`;
+            }).join("")}
+          </div>
+        </div>
+        <div class="panel-section">
+          <h3>❤️ Family Charitable Foundation</h3>
+          ${!dp.foundation ? `<button class="action-row" id="foundCharityBtn" ${p.cashUsd < 250000 ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Launch ${esc(p.name.split(" ").pop())} Cricket Foundation</strong><span>Build rural stadiums &amp; scholarships (+12 Rep, +8 Fame)</span></div>
+            <div class="action-row-meta">${formatMoney(250000, p.countryId)}</div>
+          </button>` : `<button class="action-row" id="donateCharityBtn" ${p.cashUsd < 100000 ? "disabled" : ""}>
+            <div class="action-row-main"><strong>${esc(dp.foundation.name)} (${dp.foundation.projectsBuilt} projects)</strong><span>Donate ${formatMoney(100000, p.countryId)} to expand rural academies</span></div>
+            <div class="action-row-meta">Donate</div>
+          </button>`}
+        </div>
       `;
     } else if (moneySubTab === "cars") {
       sectionHtml = `
@@ -1781,6 +1969,77 @@ function renderSheetPanel(panel) {
     });
     const opf = body.querySelector("#openPfFromMoney");
     if (opf) opf.addEventListener("click", () => openSheet("portfolio"));
+
+    body.querySelectorAll("[data-buy-stk]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tk = btn.dataset.buyStk;
+        const prices = ensureStockPrices(state);
+        const dp = ensureDeepFields(state);
+        const px = prices[tk] || 100;
+        const cost = Math.round(px * 100);
+        if (p.cashUsd < cost) return;
+        p.cashUsd -= cost;
+        const cur = dp.stocks[tk] || { shares: 0, avgCostUsd: px };
+        cur.shares += 100;
+        dp.stocks[tk] = cur;
+        toast(`Bought 100 shares of $${tk}!`, "good");
+        saveGame(state); renderAll();
+      });
+    });
+    body.querySelectorAll("[data-sell-stk]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tk = btn.dataset.sellStk;
+        const prices = ensureStockPrices(state);
+        const dp = ensureDeepFields(state);
+        const held = dp.stocks[tk];
+        if (!held || held.shares <= 0) return;
+        const proceeds = Math.round(held.shares * (prices[tk] || 0));
+        p.cashUsd += proceeds;
+        delete dp.stocks[tk];
+        toast(`Sold $${tk} for ${formatMoney(proceeds, p.countryId)}!`, "gold");
+        saveGame(state); renderAll();
+      });
+    });
+    body.querySelectorAll("[data-vip-buy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const vip = VIP_AUCTIONS.find((x) => x.id === btn.dataset.vipBuy);
+        if (!vip) return;
+        const cost = getInflationAdjustedCost(vip.basePriceUsd, state);
+        if (p.cashUsd < cost) return;
+        p.cashUsd -= cost;
+        state.assets.push({ ...vip, uid: `vip_${Date.now()}`, costUsd: cost, valueUsd: cost, purchasePriceUsd: cost });
+        p.fame = clamp(p.fame + vip.fame);
+        p.happiness = clamp(p.happiness + vip.happy);
+        playGavelSound();
+        addLog(state, `🔨 Won VIP auction for <strong>${vip.name}</strong> (${formatMoney(cost, p.countryId)})!`, "gold", "Auction");
+        toast(`Won ${vip.name}!`, "gold");
+        saveGame(state); renderAll();
+      });
+    });
+    const fch = body.querySelector("#foundCharityBtn");
+    if (fch) fch.onclick = () => {
+      if (p.cashUsd < 250000) return;
+      p.cashUsd -= 250000;
+      const dp = ensureDeepFields(state);
+      dp.foundation = { name: `${p.name.split(" ").pop()} Cricket Foundation`, endowmentUsd: 250000, projectsBuilt: 1 };
+      p.reputation = clamp(p.reputation + 12);
+      p.fame = clamp(p.fame + 8);
+      addLog(state, `❤️ Launched the <strong>${dp.foundation.name}</strong>!`, "gold", "Foundation");
+      toast("Foundation launched!", "gold");
+      saveGame(state); renderAll();
+    };
+    const dch = body.querySelector("#donateCharityBtn");
+    if (dch) dch.onclick = () => {
+      if (p.cashUsd < 100000) return;
+      p.cashUsd -= 100000;
+      const dp = ensureDeepFields(state);
+      dp.foundation.endowmentUsd += 100000;
+      dp.foundation.projectsBuilt++;
+      p.reputation = clamp(p.reputation + 6);
+      p.happiness = clamp(p.happiness + 10);
+      toast("Funded new youth stadium project!", "gold");
+      saveGame(state); renderAll();
+    };
 
     const loanBtn = $("takeLoanBtn");
     if (loanBtn) {
@@ -1952,9 +2211,15 @@ function renderSheetPanel(panel) {
             : `<div class="log-entry">Single right now. Date someone normal, a pop/sports/tech celeb, or a ${esc(getCountryFlavor(p.countryId).filmIndustry)} star below!</div>`}
           ${state.kids
             .map(
-              (k) => `<div class="action-row" style="cursor:default">
-                <div class="action-row-main"><strong>${esc(k.name)}</strong><span>Child · Age ${k.age} · ${getRole(k.role || "allrounder").name}${k.playsCricket ? " · Loves cricket!" : ""}</span></div>
-                <div class="action-row-meta">Heir</div>
+              (k, kIdx) => `<div class="action-row" style="cursor:default;flex-wrap:wrap">
+                <div class="action-row-main" style="flex:1;min-width:150px">
+                  <strong>${esc(k.name)}</strong>
+                  <span>Child · Age ${k.age} · ${getRole(k.role || "allrounder").name}${k.playsCricket ? " · Cricket" : ""}${k.bonusSkill ? ` (+${k.bonusSkill} skill)` : ""}</span>
+                </div>
+                ${k.age >= 6 && k.age <= 18 ? `<div style="display:flex;gap:5px">
+                  <button class="btn btn-sm btn-emerald" data-train-kid="${kIdx}" ${state.flags.usedActionsThisYear[`tk_${kIdx}`] ? "disabled" : ""}>Coach</button>
+                  <button class="btn btn-sm btn-sky" data-role-kid="${kIdx}">Role</button>
+                </div>` : `<div class="action-row-meta">Heir</div>`}
               </div>`
             )
             .join("")}
@@ -2026,6 +2291,18 @@ function renderSheetPanel(panel) {
         </div>
         ${lg.record.length ? `<div class="action-list">${lg.record.slice(0, 4).map((rec) => `<div class="log-entry ${rec.amountUsd >= 0 ? "good" : "bad"}"><span class="log-tag">${rec.year}</span><strong>${esc(rec.title)}</strong> — ${esc(rec.outcome)}${rec.amountUsd ? ` (${rec.amountUsd > 0 ? "+" : ""}${formatMoney(rec.amountUsd, p.countryId)})` : ""}</div>`).join("")}</div>` : `<div class="log-entry">Clean legal record.</div>`}
       </div>
+      ${p.age >= 24 ? `<div class="panel-section">
+        <h3>✈️ Relocate Family &amp; Tax Residency</h3>
+        <div class="action-list">
+          ${RELOCATE_HUBS.map((hub) => {
+            const current = p.city === hub.city;
+            return `<button class="action-row" data-relocate="${hub.city}" ${current || p.cashUsd < hub.costUsd ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Move to ${hub.city} (${hub.countryId})</strong><span>${hub.desc} · Tax ${Math.round(hub.taxMult * 100)}%</span></div>
+              <div class="action-row-meta">${current ? "Home ✓" : formatMoney(hub.costUsd, p.countryId)}</div>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>` : ""}
       <div class="panel-section">
         <h3>Last Will &amp; Testament</h3>
         <div class="log-entry">
@@ -2171,6 +2448,37 @@ function renderSheetPanel(panel) {
         renderAll();
       });
     }
+    body.querySelectorAll("[data-train-kid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.trainKid);
+        if (!useActionOnce(`tk_${idx}`)) return;
+        const msg = trainChildSkill(state, idx, "cricket");
+        if (msg) toast(msg, "good");
+        saveGame(state); renderAll();
+      });
+    });
+    body.querySelectorAll("[data-role-kid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.roleKid);
+        const msg = trainChildSkill(state, idx, "role");
+        if (msg) toast(msg, "sky");
+        saveGame(state); renderAll();
+      });
+    });
+    body.querySelectorAll("[data-relocate]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const hub = RELOCATE_HUBS.find((x) => x.city === btn.dataset.relocate);
+        if (!hub || p.cashUsd < hub.costUsd) return;
+        p.cashUsd -= hub.costUsd;
+        p.city = hub.city;
+        const dp = ensureDeepFields(state);
+        dp.taxMult = hub.taxMult;
+        p.happiness = clamp(p.happiness + 12);
+        addLog(state, `✈️ Relocated family residence to <strong>${hub.city}</strong> (${Math.round(hub.taxMult * 100)}% tax regime)!`, "gold", "Relocated");
+        toast(`Moved to ${hub.city}!`, "gold");
+        saveGame(state); renderAll();
+      });
+    });
     const prn = $("prenupBtn");
     if (prn) {
       prn.addEventListener("click", () => {
@@ -2359,6 +2667,41 @@ function renderSheetPanel(panel) {
           </table>
         </div>
       </div>
+      ${(() => {
+        const dp = ensureDeepFields(state);
+        const nem = dp.nemesis;
+        const unlockedCount = Object.keys(dp.unlockedAch || {}).length;
+        return `
+          <div class="panel-section">
+            <h3>⚔️ Career Nemesis</h3>
+            <div class="log-entry cricket"><strong>${esc(nem.name)}</strong> (${nem.country} · ${esc(nem.role)}) — Head-to-Head: <b>${nem.wins}W – ${nem.losses}L</b> (${nem.duels} duels)</div>
+          </div>
+          <div class="panel-section">
+            <h3>🌍 All-Time World Records</h3>
+            <div class="action-list">
+              ${WORLD_RECORDS.map((rec) => {
+                const cur = rec.getVal(state);
+                const pct = clamp(Math.round((cur / rec.target) * 100), 0, 100);
+                const broken = !!dp.brokenRecords[rec.id];
+                return `<div class="skill-row" style="grid-template-columns:130px 1fr 66px">
+                  <span class="sk-name">${esc(rec.name)}</span>
+                  <div class="bar-track"><div class="bar-fill ${broken ? "fill-amber" : "fill-bl-green"}" style="width:${pct}%"></div></div>
+                  <span class="sk-val">${broken ? "👑 #1" : `${pct}%`}</span>
+                </div>`;
+              }).join("")}
+            </div>
+          </div>
+          <div class="panel-section">
+            <h3>🏅 Achievements (${unlockedCount}/${ACHIEVEMENTS.length})</h3>
+            <div class="trophy-grid">
+              ${ACHIEVEMENTS.map((a) => {
+                const ok = !!dp.unlockedAch[a.id];
+                return `<span class="chip ${ok ? "chip-gold" : "chip-subtle"}" title="${esc(a.desc)}">${ok ? "✓" : "○"} ${esc(a.name)}</span>`;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      })()}
       <div class="panel-section">
         <h3>Trophies (${state.career.trophies.length}) &amp; Awards (${state.career.awards.length})</h3>
         <div class="trophy-grid">
@@ -2396,6 +2739,7 @@ function renderSheetPanel(panel) {
       <div class="panel-section">
         <h3>Current Career (Gen ${state.generation} · ${esc(state.player.name)})</h3>
         <div class="action-list">
+          <button class="action-row" id="soundToggleBtn"><div class="action-row-main"><strong>${isSoundEnabled() ? "🔊 Sound Effects: ON" : "🔇 Sound Effects: OFF"}</strong><span>Bat hits, wickets, auction gavel &amp; fanfare</span></div><div class="action-row-meta">Toggle</div></button>
           <button class="action-row" id="openModFromSettings"><div class="action-row-main"><strong style="color:#5b21b6">🛠️ Open Mod Menu (God Mode)</strong><span>Control cash, stats, skills, trophies, social &amp; economy</span></div><div class="action-row-meta">Open →</div></button>
           <button class="action-row" id="saveSlotBtn"><div class="action-row-main"><strong>💾 Save / Update Current Slot</strong><span>Keep your progress safe in Saved Lives</span></div><div class="action-row-meta">Save</div></button>
           <button class="action-row" id="saveNewSlotBtn"><div class="action-row-main"><strong>➕ Save As Brand-New Slot</strong><span>Keep a snapshot backup before big decisions!</span></div><div class="action-row-meta">Backup</div></button>
@@ -2428,6 +2772,7 @@ function renderSheetPanel(panel) {
         </div>
       </div>
     `;
+    $("soundToggleBtn").onclick = () => { setSoundEnabled(!isSoundEnabled()); renderSheetPanel("settings"); };
     $("openModFromSettings").onclick = () => openSheet("mod");
     $("saveSlotBtn").onclick = () => {
       saveGame(state);

@@ -1,8 +1,8 @@
 {
   "app": "Crease & Crown",
-  "version": "1.0.0",
-  "build": "2026.12.23",
-  "storageBytes": 245000,
+  "version": "1.1.0",
+  "build": "2026.12.24",
+  "storageBytes": 310000,
   "gameUrl": "https://sahilkale2004.github.io/Life-Simulation-/index.html",
   "files": [
     "index.html",
@@ -24,14 +24,15 @@
     "src/realismSim.js",
     "src/mediaDrama.js",
     "src/modMenu.js",
-    "src/saves.js"
+    "src/saves.js",
+    "src/audioFx.js",
+    "src/cricketDepth.js",
+    "src/marketsAndSociety.js"
   ],
   "changelog": [
-    "BitLife-inspired light UI with red-orange header, teal dock, giant + Age button & bottom stat bars.",
-    "8 official cricket boards (BCCI, CA, ECB, PCB, CSA, NZC, CWI, SLC), real teams & realistic contract bands.",
-    "Unlimited multi-generation dynasty play with Will, Estate Trust, liabilities & multi-slot Save Manager.",
-    "Actor Empire-style Cricket Franchise Ownership, 18 real league buyouts & Global Streaming Network + IPO.",
-    "Dynamic per-brand-post Social Media (4 platforms, comments, Play Buttons, DMs), Media, Paparazzi & Affairs.",
-    "32 real-life cars, 17 villas/palaces, 7 private jets, 6 superyachts, 12 businesses with staff & God Mode Mod Menu."
+    "v1.1.0: Live Stock Market (trade shares + your own IPO stock!), VIP Collector Auctions & Charitable Foundation.",
+    "v1.1.0: All-Time World Records, 24 Achievements, Career Nemesis Rivalry, Retention vs Auction & DRS/Mankad events.",
+    "v1.1.0: Multi-League T20 Hopping + Board NOCs, Kids Training, Family Relocation (Dubai 0%-ish tax) & Board/ICC Elections.",
+    "v1.1.0: Offline Web Audio SFX (bat hit, wicket rattle, auction gavel & fanfare) + Direct APK download in README."
   ]
 }

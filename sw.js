@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Crease & Crown (PWA + Android WebView compatible)
-const CACHE_NAME = "crease-crown-v1.0.0";
+const CACHE_NAME = "crease-crown-v1.1.0";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -26,7 +26,10 @@ const APP_FILES = [
   "./src/realismSim.js",
   "./src/mediaDrama.js",
   "./src/modMenu.js",
-  "./src/saves.js"
+  "./src/saves.js",
+  "./src/audioFx.js",
+  "./src/cricketDepth.js",
+  "./src/marketsAndSociety.js"
 ];
 
 self.addEventListener("install", (event) => {
