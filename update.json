@@ -1,8 +1,8 @@
 {
   "app": "Crease & Crown",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "build": "2026.12.24",
-  "storageBytes": 310000,
+  "storageBytes": 365000,
   "gameUrl": "https://sahilkale2004.github.io/Life-Simulation-/index.html",
   "files": [
     "index.html",
@@ -27,9 +27,14 @@
     "src/saves.js",
     "src/audioFx.js",
     "src/cricketDepth.js",
-    "src/marketsAndSociety.js"
+    "src/marketsAndSociety.js",
+    "src/dramaAndLaw.js",
+    "src/empireAndWorld.js"
   ],
   "changelog": [
+    "v1.2.0: Interactive 6-Ball Clutch Over, Tour Pitch Conditions, Bat Craft & Technical Slumps.",
+    "v1.2.0: Live Press Conferences, Tell-All Memoir, Biopic, Bookies/ACSU, Lawsuits, Commentary & Politics.",
+    "v1.2.0: Private Banking, Family Office ($100M+), VC Startups, Sister Franchises, Luxury Hobbies, State Honors, Era Modes & AI Rivals.",
     "v1.1.0: Live Stock Market (trade shares + your own IPO stock!), VIP Collector Auctions & Charitable Foundation.",
     "v1.1.0: All-Time World Records, 24 Achievements, Career Nemesis Rivalry, Retention vs Auction & DRS/Mankad events.",
     "v1.1.0: Multi-League T20 Hopping + Board NOCs, Kids Training, Family Relocation (Dubai 0%-ish tax) & Board/ICC Elections.",

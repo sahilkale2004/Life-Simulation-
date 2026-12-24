@@ -98,6 +98,44 @@ import {
   tickStockMarketYear,
   trainChildSkill,
 } from "./marketsAndSociety.js";
+import {
+  BAT_SPONSORS,
+  COMMENTARY_NETWORKS,
+  SUPERSTITIONS,
+  WILLOW_GRADES,
+  buildClutchMatchScenario,
+  ensureMatchEngineFields,
+  evolveDualRole,
+  fixTechnicalSlump,
+  pickSeasonTour,
+  playClutchDelivery,
+  runOlympicCampaign,
+} from "./matchEngine.js";
+import {
+  AGENT_TIERS,
+  PRESS_QUESTIONS,
+  answerPressConference,
+  buildBookieApproachEvent,
+  buildTabloidLawsuitEvent,
+  ensureDramaFields,
+  hireAgentTier,
+  passSportsBill,
+  publishAutobiography,
+  runPoliticalCampaign,
+  sellBiopicRights,
+} from "./dramaAndLaw.js";
+import {
+  LUXURY_HOBBIES,
+  SISTER_FRANCHISES,
+  VC_STARTUPS,
+  buildOrUpgradeAcademy,
+  buyLuxuryHobby,
+  buySisterFranchise,
+  ensureEmpireWorldFields,
+  investVcStartup,
+  sponsorStadiumStand,
+  tickWorldAndEmpireYear,
+} from "./empireAndWorld.js";
 
 let state = null;
 let activePanel = null;
@@ -240,6 +278,8 @@ function initStartScreen() {
       bowlStyle: $("bowlStyle").value,
       background: $("bgSelect").value,
       startAge: $("startAge").value,
+      eraId: $("eraSelect")?.value || "era2026",
+      customRival: $("customRival")?.value || "",
     });
     saveGame(state);
     enterGameScreen();
@@ -300,6 +340,7 @@ function renderAll() {
   $("ageBtnLabel").textContent = state.alive ? "Age" : "End";
 
   renderSeasonBanner();
+  renderFanTicker();
   renderTimeline();
 
   if (activePanel) {
@@ -323,6 +364,14 @@ function setBar(key, val) {
     bar.className = `bar-fill ${v < 30 ? "fill-bl-red" : "fill-bl-green"}`;
   }
   if (warn) warn.classList.toggle("hidden", v >= 30);
+}
+
+function renderFanTicker() {
+  const bar = $("fanTickerBar");
+  if (!bar) return;
+  const v = ensureEmpireWorldFields(state);
+  const line = (v.fanTicker && v.fanTicker[0]) || "@CricketPulse: Matchday buzz building!";
+  bar.innerHTML = `<span class="ticker-badge">LIVE</span><span>${esc(line)}</span>`;
 }
 
 function renderSeasonBanner() {
@@ -490,6 +539,25 @@ function ageUp() {
   tickBusinessesYear(state, market.bizMult);
   const divPaid = tickStockMarketYear(state, market.id);
   if (divPaid >= 15000) addLog(state, `📈 Stock dividends deposited: <strong>+${formatMoney(divPaid, p.countryId)}</strong>.`, "good", "Dividends");
+
+  // v1.2.0: Tour conditions, Olympics, World/Empire tick, Slumps & High-Stakes Events
+  const v12 = ensureMatchEngineFields(state);
+  ensureDramaFields(state);
+  ensureEmpireWorldFields(state);
+  if (!state.retired && p.age >= 18) pickSeasonTour(state);
+  const olyMsg = runOlympicCampaign(state);
+  if (olyMsg) addLog(state, olyMsg, "gold", "Olympics");
+  const worldLogs = tickWorldAndEmpireYear(state);
+  worldLogs.forEach((wl) => addLog(state, wl, wl.includes("🚨") || wl.includes("📉") ? "bad" : "gold", "World"));
+  if (!state.retired && p.age >= 19 && p.form < 38 && !v12.technicalSlump && Math.random() < 0.25) {
+    v12.technicalSlump = pickRandom(["Outside-Off Nicking", "Front-Foot Collapse", "Bowling Wrist Drop"]);
+    addLog(state, `⚠️ Technical flaw detected: <strong>${v12.technicalSlump}</strong>. Fix it in the Career tab!`, "bad", "Technique");
+  }
+  if (!state.retired && state.career.internationalCap && Math.random() < 0.04) {
+    queueModal({ type: "event", data: buildBookieApproachEvent(state) });
+  } else if (p.fame >= 30 && Math.random() < 0.05) {
+    queueModal({ type: "event", data: buildTabloidLawsuitEvent(state) });
+  }
 
   // Billionaire milestone!
   if (getNetWorthUsd(state) >= 1000000000 && !state.career.milestones.billionaire) {
@@ -1177,7 +1245,59 @@ function renderSheetPanel(panel) {
           }).join("")}
         </div>
       </div>
+      <div class="panel-section">
+        <h3>🎙️ Media, Press Conferences &amp; Legacy</h3>
+        <div class="action-list">
+          <button class="action-row" id="pressConfBtn" ${state.flags.usedActionsThisYear.press_conf ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Hold Live Press Conference</strong><span>Answer tough media questions (Diplomatic / Fiery / Humorous / Arrogant)</span></div>
+            <div class="action-row-meta">${state.flags.usedActionsThisYear.press_conf ? "Done" : "Speak"}</div>
+          </button>
+          <button class="action-row" id="memoirBtn" ${state.v12?.memoirPublished || p.fame < 35 ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Publish Tell-All Autobiography</strong><span>Massive book advance, Fame +12 (hurts dressing room!)</span></div>
+            <div class="action-row-meta">${state.v12?.memoirPublished ? "Published" : p.fame < 35 ? "35+ Fame" : "Publish"}</div>
+          </button>
+          <button class="action-row" id="biopicBtn" ${state.v12?.biopicSold || p.fame < 55 ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Sell Bollywood / Netflix Biopic Rights</strong><span>Blockbuster upfront payout + Fame +14</span></div>
+            <div class="action-row-meta">${state.v12?.biopicSold ? "Sold" : p.fame < 55 ? "55+ Fame" : "Sign Deal"}</div>
+          </button>
+        </div>
+      </div>
     `;
+    const pcBtn = $("pressConfBtn");
+    if (pcBtn) pcBtn.onclick = () => {
+      if (!useActionOnce("press_conf")) return;
+      const qObj = pickRandom(PRESS_QUESTIONS);
+      closeSheet();
+      queueModal({
+        type: "event",
+        data: {
+          title: "Live Press Conference",
+          subtitle: "Post-Match Media Briefing",
+          body: qObj.q,
+          choices: [
+            { label: "Diplomatic Answer", tone: "emerald", effect: (st) => answerPressConference(st, qObj, "diplomatic") },
+            { label: "Fiery Clapback", tone: "danger", effect: (st) => answerPressConference(st, qObj, "fiery") },
+            { label: "Humorous Quip", tone: "gold", effect: (st) => answerPressConference(st, qObj, "humorous") },
+            { label: "Arrogant Flex", tone: "danger", effect: (st) => answerPressConference(st, qObj, "arrogant") },
+          ],
+        },
+      });
+      drainModalQueue();
+    };
+    const mBtn2 = $("memoirBtn");
+    if (mBtn2) mBtn2.onclick = () => {
+      const r = publishAutobiography(state, true);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Memoir");
+      saveGame(state); renderAll();
+    };
+    const bpBtn = $("biopicBtn");
+    if (bpBtn) bpBtn.onclick = () => {
+      const r = sellBiopicRights(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Biopic");
+      saveGame(state); renderAll();
+    };
     body.querySelectorAll("[data-act]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const act = CRICKETER_ACTIVITIES.find((x) => x.id === btn.dataset.act);
@@ -1239,6 +1359,32 @@ function renderSheetPanel(panel) {
           </div>
         </div>
         <div class="panel-section">
+          <h3>🎙️ Commentary Box &amp; 🏛️ Politics</h3>
+          <div class="action-list">
+            ${COMMENTARY_NETWORKS.map((net) => {
+              const v12 = ensureMatchEngineFields(state);
+              const active = v12.commentary?.network === net.name;
+              const locked = p.fame < net.minFame || v12.commentary?.fired;
+              return `<button class="action-row" data-comm="${net.id}" ${active || locked ? "disabled" : ""}>
+                <div class="action-row-main"><strong>${net.name}</strong><span>TV Punditry Contract · ${formatMoney(net.salaryUsd, p.countryId)}/yr</span></div>
+                <div class="action-row-meta">${active ? "On Air" : locked ? `Fame ${net.minFame}+` : "Sign"}</div>
+              </button>`;
+            }).join("")}
+            <button class="action-row" id="runMayorBtn" ${state.v12?.politics?.role ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Run for City Mayor</strong><span>Campaign cost ${formatMoney(90000, p.countryId)} · ${formatMoney(140000, p.countryId)}/yr</span></div>
+              <div class="action-row-meta">${state.v12?.politics?.role === "City Mayor" ? "In Office" : "Campaign"}</div>
+            </button>
+            <button class="action-row" id="runMpBtn" ${state.v12?.politics?.role ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Run for Member of Parliament</strong><span>Campaign cost ${formatMoney(250000, p.countryId)} · ${formatMoney(210000, p.countryId)}/yr</span></div>
+              <div class="action-row-meta">${state.v12?.politics?.role === "Member of Parliament" ? "In Office" : "Campaign"}</div>
+            </button>
+            ${state.v12?.politics?.role ? `<button class="action-row" id="passBillBtn" ${state.flags.usedActionsThisYear.sports_bill ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Pass Youth Sports &amp; Stadium Bill</strong><span>Approval: ${state.v12.politics.approval}% · Bills: ${state.v12.politics.billsPassed}</span></div>
+              <div class="action-row-meta">${state.flags.usedActionsThisYear.sports_bill ? "Passed" : "Propose"}</div>
+            </button>` : ""}
+          </div>
+        </div>
+        <div class="panel-section">
           <h3>Post-Retirement Role</h3>
           <div class="action-list">
             ${POST_CAREER_PATHS.map((job) => {
@@ -1271,6 +1417,40 @@ function renderSheetPanel(panel) {
       if (ric) ric.onclick = () => {
         const res = runForGovernanceOffice(state, "icc_chair");
         if (res) toast(res.msg, res.tone);
+        saveGame(state); renderAll();
+      };
+      body.querySelectorAll("[data-comm]").forEach((btn) => {
+        btn.onclick = () => {
+          const net = COMMENTARY_NETWORKS.find((x) => x.id === btn.dataset.comm);
+          if (!net) return;
+          const v12 = ensureMatchEngineFields(state);
+          v12.commentary.network = net.name;
+          v12.commentary.salaryUsd = net.salaryUsd;
+          addLog(state, `🎙️ Signed TV commentary contract with <strong>${net.name}</strong> (${formatMoney(net.salaryUsd, p.countryId)}/yr).`, "good", "Punditry");
+          toast(`Joined ${net.name}!`, "good");
+          saveGame(state); renderAll();
+        };
+      });
+      const rmb = $("runMayorBtn");
+      if (rmb) rmb.onclick = () => {
+        const r = runPoliticalCampaign(state, "mayor");
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Politics");
+        saveGame(state); renderAll();
+      };
+      const rmpb = $("runMpBtn");
+      if (rmpb) rmpb.onclick = () => {
+        const r = runPoliticalCampaign(state, "parliament");
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Politics");
+        saveGame(state); renderAll();
+      };
+      const pbb = $("passBillBtn");
+      if (pbb) pbb.onclick = () => {
+        if (!useActionOnce("sports_bill")) return;
+        const r = passSportsBill(state);
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (r.ok) addLog(state, r.msg, "good", "Politics");
         saveGame(state); renderAll();
       };
       body.querySelectorAll("[data-postjob]").forEach((btn) => {
@@ -1363,8 +1543,49 @@ function renderSheetPanel(panel) {
         </div>
       </div>
       <div class="panel-section">
-        <h3>Live Action</h3>
+        <h3>Live Action, Gear &amp; Technique</h3>
         <div class="action-list">
+          ${(() => {
+            const v12 = ensureMatchEngineFields(state);
+            const dr = ensureDramaFields(state);
+            const tour = v12.lastTour;
+            return `
+              <div class="log-entry cricket" style="margin-bottom:6px">
+                <strong>Tour Pitch:</strong> ${esc(tour.venue)} — ${esc(tour.pitch)} · <strong>Dressing Room:</strong> ${dr.dressingChemistry}%
+              </div>
+              ${v12.technicalSlump ? `<button class="action-row" id="fixSlumpMentorBtn">
+                <div class="action-row-main"><strong style="color:var(--danger)">Fix Slump: ${esc(v12.technicalSlump)}</strong><span>Hire specialist batting/bowling mentor (${formatMoney(25000, p.countryId)})</span></div>
+                <div class="action-row-meta">Fix Now</div>
+              </button>` : ""}
+              <button class="action-row" id="clutchOverBtn" ${p.age < 15 || p.suspensionYears > 0 || state.flags.usedActionsThisYear.clutch_over ? "disabled" : ""}>
+                <div class="action-row-main"><strong>Play Interactive 6-Ball Clutch Over</strong><span>Ball-by-ball tactics on ${esc(tour.pitch)} for MoTM &amp; Trophy Cabinet</span></div>
+                <div class="action-row-meta">${state.flags.usedActionsThisYear.clutch_over ? "Played" : "Play Live"}</div>
+              </button>
+              <button class="action-row" id="upgradeWillowBtn" ${v12.gear.willow === "pro_bespoke" ? "disabled" : ""}>
+                <div class="action-row-main"><strong>Upgrade Bat Willow (${esc(WILLOW_GRADES.find((w) => w.id === v12.gear.willow)?.name || "Kashmir")})</strong><span>Next grade boosts batting timing &amp; power</span></div>
+                <div class="action-row-meta">${v12.gear.willow === "pro_bespoke" ? "Maxed" : "Upgrade"}</div>
+              </button>
+              ${BAT_SPONSORS.slice(0, 3).map((bs) => {
+                const active = v12.gear.batSponsor === bs.id;
+                const locked = p.fame < bs.minFame;
+                return `<button class="action-row" data-batspon="${bs.id}" ${active || locked ? "disabled" : ""}>
+                  <div class="action-row-main"><strong>Bat Sticker: ${bs.name}</strong><span>+${formatMoney(bs.annualUsd, p.countryId)}/yr · Form +${bs.formBonus}</span></div>
+                  <div class="action-row-meta">${active ? "Signed" : locked ? `Fame ${bs.minFame}+` : "Sign"}</div>
+                </button>`;
+              }).join("")}
+              ${!v12.dualRole && p.age >= 20 ? `<button class="action-row" id="evolveRoleBtn">
+                <div class="action-row-main"><strong>Reinvent / Add Dual Role</strong><span>Become T20 Finisher, Part-Time Spin, or Backup Keeper</span></div>
+                <div class="action-row-meta">Evolve</div>
+              </button>` : ""}
+              ${AGENT_TIERS.map((ag) => {
+                const active = dr.agentTier === ag.id;
+                return `<button class="action-row" data-agent="${ag.id}" ${active ? "disabled" : ""}>
+                  <div class="action-row-main"><strong>Agent: ${ag.name}</strong><span>${Math.round(ag.cut * 100)}% cut · Retainer ${formatMoney(ag.feeUsd, p.countryId)}</span></div>
+                  <div class="action-row-meta">${active ? "Active" : "Hire"}</div>
+                </button>`;
+              }).join("")}
+            `;
+          })()}
           <button class="action-row" id="manualMatchBtn" ${p.age < 12 || p.suspensionYears > 0 || state.flags.usedActionsThisYear.manual_match ? "disabled" : ""}>
             <div class="action-row-main"><strong>Play Crunch Over Challenge</strong><span>Test your nerves in a live 6-ball showdown!</span></div>
             <div class="action-row-meta">${state.flags.usedActionsThisYear.manual_match ? "Played" : "Play →"}</div>
@@ -1462,6 +1683,96 @@ function renderSheetPanel(panel) {
         toast(`Played ${lg.name}! +${formatMoney(lg.payUsd, p.countryId)}`, "gold");
         saveGame(state); renderAll();
       });
+    });
+    const fsBtn = $("fixSlumpMentorBtn");
+    if (fsBtn) fsBtn.onclick = () => {
+      const r = fixTechnicalSlump(state, "mentor");
+      toast(r.msg, r.ok ? "good" : "bad");
+      if (r.ok) addLog(state, r.msg, "good", "Technique");
+      saveGame(state); renderAll();
+    };
+    const coBtn = $("clutchOverBtn");
+    if (coBtn) coBtn.onclick = () => {
+      if (!useActionOnce("clutch_over")) return;
+      const scen = buildClutchMatchScenario(state);
+      closeSheet();
+      const renderClutchModal = () => {
+        const scoreLine = scen.mode === "bat"
+          ? `Runs: <b>${scen.runsScored}/${scen.targetRuns}</b> · Balls Left: <b>${scen.ballsLeft}</b> · Wkts Lost: ${scen.wicketsLost}`
+          : `Target to Defend: <b>${scen.targetRuns}</b> · Conceded: <b>${scen.runsConceded}</b> · Balls Left: <b>${scen.ballsLeft}</b>`;
+        const btns = scen.finished
+          ? `<button class="btn btn-primary" id="closeClutchDone">Continue</button>`
+          : scen.mode === "bat"
+          ? `<button class="btn btn-danger" data-ct="lofted">Lofted Drive (4/6)</button>
+             <button class="btn btn-emerald" data-ct="rotate">Rotate Strike (1/2)</button>
+             <button class="btn btn-ghost" data-ct="defend">Defend / Place</button>`
+          : `<button class="btn btn-danger" data-ct="yorker">Nail Yorker</button>
+             <button class="btn btn-gold" data-ct="bouncer">Sharp Bouncer</button>
+             <button class="btn btn-emerald" data-ct="slower">Deceptive Slower</button>`;
+        $("modalContainer").innerHTML = `
+          <div class="modal-card">
+            <div class="modal-head"><h3>${esc(scen.title)}</h3><span class="chip chip-sky">${esc(scen.venue)}</span></div>
+            <p style="margin:6px 0;font-size:13px">${scoreLine}</p>
+            <div class="clutch-log">${scen.log.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
+            <div class="modal-actions">${btns}</div>
+          </div>`;
+        $("modalBackdrop").classList.remove("hidden");
+        modalOpen = true;
+        if (scen.finished) {
+          $("closeClutchDone").onclick = () => {
+            $("modalBackdrop").classList.add("hidden");
+            modalOpen = false;
+            addLog(state, `${scen.won ? "🏆 WON" : "💔 LOST"} ${scen.title} at ${scen.venue}!`, scen.won ? "gold" : "bad", "Clutch");
+            saveGame(state); renderAll();
+          };
+        } else {
+          $("modalContainer").querySelectorAll("[data-ct]").forEach((b) => {
+            b.onclick = () => {
+              playClutchDelivery(state, scen, b.dataset.ct);
+              renderClutchModal();
+            };
+          });
+        }
+      };
+      renderClutchModal();
+    };
+    const uwBtn = $("upgradeWillowBtn");
+    if (uwBtn) uwBtn.onclick = () => {
+      const v12 = ensureMatchEngineFields(state);
+      const next = v12.gear.willow === "kashmir" ? WILLOW_GRADES[1] : WILLOW_GRADES[2];
+      if (p.cashUsd < next.costUsd) return toast(`Need ${formatMoney(next.costUsd, p.countryId)}`, "bad");
+      p.cashUsd -= next.costUsd;
+      v12.gear.willow = next.id;
+      toast(`Upgraded bat to ${next.name}!`, "good");
+      saveGame(state); renderAll();
+    };
+    body.querySelectorAll("[data-batspon]").forEach((btn) => {
+      btn.onclick = () => {
+        const bs = BAT_SPONSORS.find((x) => x.id === btn.dataset.batspon);
+        if (!bs) return;
+        const v12 = ensureMatchEngineFields(state);
+        v12.gear.batSponsor = bs.id;
+        p.form = clamp(p.form + bs.formBonus);
+        addLog(state, `🏏 Signed bat sticker deal with <strong>${bs.name}</strong> (+${formatMoney(bs.annualUsd, p.countryId)}/yr)!`, "good", "Gear");
+        toast(`Signed ${bs.name}!`, "good");
+        saveGame(state); renderAll();
+      };
+    });
+    const erBtn = $("evolveRoleBtn");
+    if (erBtn) erBtn.onclick = () => {
+      const nextRole = p.role === "fast_bowler" || p.role === "spinner" ? "T20 Finisher" : Math.random() < 0.5 ? "Part-Time Spin" : "Backup Keeper";
+      const msg = evolveDualRole(state, nextRole);
+      addLog(state, `🔄 ${msg}`, "gold", "Evolution");
+      toast(msg, "gold");
+      saveGame(state); renderAll();
+    };
+    body.querySelectorAll("[data-agent]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = hireAgentTier(state, btn.dataset.agent);
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (r.ok) addLog(state, `💼 ${r.msg}`, "neutral", "Agent");
+        saveGame(state); renderAll();
+      };
     });
     const mBtn = $("manualMatchBtn");
     if (mBtn) {
@@ -1845,6 +2156,60 @@ function renderSheetPanel(panel) {
             <div class="action-row-meta">Donate</div>
           </button>`}
         </div>
+        ${(() => {
+          const ew = ensureEmpireWorldFields(state);
+          return `
+            <div class="panel-section">
+              <h3>🏦 Private Banking &amp; Family Office</h3>
+              <div class="action-list">
+                <button class="action-row" id="toggleBankBtn">
+                  <div class="action-row-main"><strong>Banking Mode: ${ew.bankingMode === "offshore" ? "Offshore Vault (-25% tax, audit risk)" : "Onshore Standard"}</strong><span>Tap to switch wealth structuring</span></div>
+                  <div class="action-row-meta">Switch</div>
+                </button>
+                <button class="action-row" id="activateFoBtn" ${ew.familyOfficeActive || getNetWorthUsd(state) < 100000000 ? "disabled" : ""}>
+                  <div class="action-row-main"><strong>Establish Private Family Office</strong><span>Unlocks at $100M Net Worth · Institutional wealth protection</span></div>
+                  <div class="action-row-meta">${ew.familyOfficeActive ? "Active ✓" : "$100M+"}</div>
+                </button>
+              </div>
+            </div>
+            <div class="panel-section">
+              <h3>🚀 Venture Capital &amp; Angel Startups</h3>
+              <div class="action-list">
+                ${VC_STARTUPS.map((stItem) => `<button class="action-row" data-vc="${stItem.id}" ${p.cashUsd < stItem.askUsd ? "disabled" : ""}>
+                  <div class="action-row-main"><strong>${stItem.name} (${stItem.sector})</strong><span>High-risk angel round (10% 50x unicorn exit!)</span></div>
+                  <div class="action-row-meta">${formatMoney(stItem.askUsd, p.countryId)}</div>
+                </button>`).join("")}
+              </div>
+            </div>
+            <div class="panel-section">
+              <h3>🏟️ Sister Franchises, Dynasty Academy &amp; Luxury Hobbies</h3>
+              <div class="action-list">
+                ${SISTER_FRANCHISES.map((fr) => {
+                  const owned = ew.sisterFranchises.some((x) => x.id === fr.id);
+                  return `<button class="action-row" data-sisfran="${fr.id}" ${owned || p.cashUsd < fr.costUsd ? "disabled" : ""}>
+                    <div class="action-row-main"><strong>${fr.name}</strong><span>+${formatMoney(fr.annualUsd, p.countryId)}/yr · Global conglomerate</span></div>
+                    <div class="action-row-meta">${owned ? "Owned ✓" : formatMoney(fr.costUsd, p.countryId)}</div>
+                  </button>`;
+                }).join("")}
+                ${LUXURY_HOBBIES.map((hb) => {
+                  const owned = ew.luxuryHobbies.some((x) => x.id === hb.id);
+                  return `<button class="action-row" data-hobby="${hb.id}" ${owned || p.cashUsd < hb.costUsd ? "disabled" : ""}>
+                    <div class="action-row-main"><strong>${hb.name}</strong><span>Fame +${hb.fame} · Net ${formatMoney(hb.annualUsd, p.countryId)}/yr</span></div>
+                    <div class="action-row-meta">${owned ? "Owned ✓" : formatMoney(hb.costUsd, p.countryId)}</div>
+                  </button>`;
+                }).join("")}
+                <button class="action-row" id="upgradeAcadBtn" ${ew.academyLevel >= 5 ? "disabled" : ""}>
+                  <div class="action-row-main"><strong>Dynasty Cricket Academy (Lv.${ew.academyLevel}/5)</strong><span>Produces wonderkids &amp; +${formatMoney(180000, p.countryId)}/yr per level</span></div>
+                  <div class="action-row-meta">${ew.academyLevel >= 5 ? "Maxed" : formatMoney((ew.academyLevel + 1) * 1200000, p.countryId)}</div>
+                </button>
+                <button class="action-row" id="stadiumStandBtn" ${ew.stadiumStandName ? "disabled" : ""}>
+                  <div class="action-row-main"><strong>Buy Stadium Stand Naming Rights</strong><span>Name an international pavilion after your family</span></div>
+                  <div class="action-row-meta">${ew.stadiumStandName ? "Named ✓" : formatMoney(8000000, p.countryId)}</div>
+                </button>
+              </div>
+            </div>
+          `;
+        })()}
       `;
     } else if (moneySubTab === "cars") {
       sectionHtml = `
@@ -1969,6 +2334,59 @@ function renderSheetPanel(panel) {
     });
     const opf = body.querySelector("#openPfFromMoney");
     if (opf) opf.addEventListener("click", () => openSheet("portfolio"));
+    const tbb = body.querySelector("#toggleBankBtn");
+    if (tbb) tbb.onclick = () => {
+      const ew = ensureEmpireWorldFields(state);
+      ew.bankingMode = ew.bankingMode === "onshore" ? "offshore" : "onshore";
+      toast(`Switched to ${ew.bankingMode} banking`, "gold");
+      saveGame(state); renderAll();
+    };
+    const afb = body.querySelector("#activateFoBtn");
+    if (afb) afb.onclick = () => {
+      const ew = ensureEmpireWorldFields(state);
+      ew.familyOfficeActive = true;
+      addLog(state, "🏦 Established your institutional <strong>Private Family Office</strong>!", "gold", "Empire");
+      toast("Family Office Active!", "gold");
+      saveGame(state); renderAll();
+    };
+    body.querySelectorAll("[data-vc]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = investVcStartup(state, btn.dataset.vc);
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (r.ok) addLog(state, r.msg, "good", "VC");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-sisfran]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = buySisterFranchise(state, btn.dataset.sisfran);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Empire");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-hobby]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = buyLuxuryHobby(state, btn.dataset.hobby);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Luxury");
+        saveGame(state); renderAll();
+      };
+    });
+    const uab = body.querySelector("#upgradeAcadBtn");
+    if (uab) uab.onclick = () => {
+      const r = buildOrUpgradeAcademy(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Academy");
+      saveGame(state); renderAll();
+    };
+    const ssb = body.querySelector("#stadiumStandBtn");
+    if (ssb) ssb.onclick = () => {
+      const r = sponsorStadiumStand(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Legacy");
+      saveGame(state); renderAll();
+    };
 
     body.querySelectorAll("[data-buy-stk]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2699,6 +3117,30 @@ function renderSheetPanel(panel) {
                 return `<span class="chip ${ok ? "chip-gold" : "chip-subtle"}" title="${esc(a.desc)}">${ok ? "✓" : "○"} ${esc(a.name)}</span>`;
               }).join("")}
             </div>
+          </div>
+        `;
+      })()}
+      ${(() => {
+        const me = ensureMatchEngineFields(state);
+        const ew = ensureEmpireWorldFields(state);
+        const rv = ew.rivalProdigy;
+        return `
+          <div class="panel-section">
+            <h3>🥇 AI Rival Prodigy, State Honors &amp; Olympics</h3>
+            <div class="log-entry cricket">
+              <strong>Era Rival:</strong> ${esc(rv.name)} (${rv.country} · OVR ${rv.ovr}) — ${rv.intlRuns} Runs, ${rv.intlWkts} Wkts · <strong>Your H2H:</strong> ${rv.h2hWins}W / ${rv.h2hMeetings}
+            </div>
+            <div class="trophy-grid" style="margin-top:8px">
+              <span class="chip chip-gold">🥇 Olympic Gold: ${me.olympicMedals.gold}</span>
+              <span class="chip chip-subtle">🥈 Silver: ${me.olympicMedals.silver}</span>
+              <span class="chip chip-subtle">🥉 Bronze: ${me.olympicMedals.bronze}</span>
+              ${ew.bronzeStatue ? `<span class="chip chip-gold">🗿 Stadium Bronze Statue</span>` : ""}
+              ${ew.stadiumStandName ? `<span class="chip chip-sky">🏟️ ${esc(ew.stadiumStandName)}</span>` : ""}
+              ${ew.stateHonors.map((h) => `<span class="chip chip-gold">🎖️ ${esc(h)}</span>`).join("")}
+            </div>
+            ${me.trophyCabinet.length ? `<div class="trophy-grid" style="margin-top:8px">
+              ${me.trophyCabinet.slice(0, 8).map((tc) => `<span class="chip chip-emerald">🏏 ${esc(tc.item)} (${tc.year})</span>`).join("")}
+            </div>` : ""}
           </div>
         `;
       })()}

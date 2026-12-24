@@ -18,6 +18,9 @@ import { ensureRealismFields } from "./realismSim.js";
 import { ensureMediaFields } from "./mediaDrama.js";
 import { ensureDeepFields } from "./cricketDepth.js";
 import { getPortfolioStockValueUsd } from "./marketsAndSociety.js";
+import { BAT_SPONSORS, ERAS, ensureMatchEngineFields } from "./matchEngine.js";
+import { ensureDramaFields } from "./dramaAndLaw.js";
+import { ensureEmpireWorldFields } from "./empireAndWorld.js";
 
 const SAVE_KEY = "crease_and_crown_save_v1";
 
@@ -44,12 +47,13 @@ function emptyFormatStats() {
   };
 }
 
-export function createNewGame({ name, countryId, city, role, batHand, bowlStyle, background, startAge }) {
+export function createNewGame({ name, countryId, city, role, batHand, bowlStyle, background, startAge, eraId, customRival }) {
   const c = getCountry(countryId);
   const r = getRole(role);
   const bg = BACKGROUNDS[background] || BACKGROUNDS.middle;
   const age = Number(startAge) || 5;
-  const year = 2026;
+  const chosenEra = ERAS[eraId] || ERAS.era2026;
+  const year = chosenEra.startYear;
 
   // Base skills scaled by starting age and role bias
   const ageFactor = age === 18 ? 1 : age === 14 ? 0.72 : 0.38;
@@ -221,6 +225,13 @@ export function createNewGame({ name, countryId, city, role, batHand, bowlStyle,
     entries: introLines,
   });
 
+  ensureMatchEngineFields(state);
+  ensureDramaFields(state);
+  ensureEmpireWorldFields(state);
+  state.v12.eraId = chosenEra.id;
+  if (customRival && customRival.trim()) {
+    state.v12.rivalProdigy.name = customRival.trim();
+  }
   return state;
 }
 
@@ -269,6 +280,9 @@ export function ensureEstateFields(state) {
   ensureRealismFields(state);
   ensureMediaFields(state);
   ensureDeepFields(state);
+  ensureMatchEngineFields(state);
+  ensureDramaFields(state);
+  ensureEmpireWorldFields(state);
   return state;
 }
 
@@ -280,7 +294,11 @@ export function getNetWorthUsd(state) {
   const assetValue = state.assets.reduce((sum, a) => sum + (a.valueUsd || 0), 0);
   const empireVal = getEmpireValuationUsd(state);
   const stockVal = getPortfolioStockValueUsd(state);
-  return Math.round(state.player.cashUsd + assetValue + empireVal + stockVal - getTotalLiabilitiesUsd(state));
+  const v = state.v12 || {};
+  const sisterVal = (v.sisterFranchises || []).reduce((s, f) => s + (f.costUsd || 0), 0);
+  const hobbyVal = (v.luxuryHobbies || []).reduce((s, h) => s + (h.costUsd || 0), 0);
+  const vcVal = (v.vcPortfolio || []).reduce((s, d) => s + (d.valueUsd || 0), 0);
+  return Math.round(state.player.cashUsd + assetValue + empireVal + stockVal + sisterVal + hobbyVal + vcVal - getTotalLiabilitiesUsd(state));
 }
 
 export function getBattingAverage(st) {
@@ -341,17 +359,20 @@ export function getAnnualIncomeBreakdown(state) {
   const domestic = state.retired ? 0 : state.career.domesticSalaryUsd || 0;
   const franchise = state.retired ? 0 : state.career.franchiseSalaryUsd || 0;
   const central = state.retired ? 0 : state.career.centralContractUsd || 0;
-  const sponsors = state.career.sponsors.reduce((s, d) => s + d.annualUsd, 0);
+  const batSp = state.v12?.gear?.batSponsor ? (BAT_SPONSORS.find((b) => b.id === state.v12.gear.batSponsor)?.annualUsd || 0) : 0;
+  const sponsors = state.career.sponsors.reduce((s, d) => s + d.annualUsd, 0) + batSp;
   const assetsRaw = state.assets.reduce((s, a) => s + (a.annualIncomeUsd || 0), 0);
   const assets = Math.round(assetsRaw * cycle.bizMult);
   const empireProfit = getEmpireAnnualProfitUsd(state);
   const socialIncome = getSocialAnnualIncomeUsd(state);
   const spouseIncome = state.partner && state.partner.married ? (state.partner.incomeUsd || 0) : 0;
   const govSalary = state.deep?.governanceRole === "icc_chair" ? 650000 : state.deep?.governanceRole === "board_pres" ? 350000 : 0;
-  const postCareer = (state.retired && state.postCareer ? state.postCareer.salaryUsd : 0) + govSalary;
+  const commSalary = state.v12?.commentary?.salaryUsd || 0;
+  const polSalary = state.v12?.politics?.salaryUsd || 0;
+  const postCareer = (state.retired && state.postCareer ? state.postCareer.salaryUsd : 0) + govSalary + commSalary + polSalary;
   const gross = domestic + franchise + central + sponsors + assets + socialIncome + Math.max(0, empireProfit) + spouseIncome + postCareer;
   const empireLoss = empireProfit < 0 ? Math.abs(empireProfit) : 0;
-  const relocTaxMult = state.deep?.taxMult ?? 1.0;
+  const relocTaxMult = (state.deep?.taxMult ?? 1.0) * (state.v12?.bankingMode === "offshore" ? 0.75 : 1.0);
   const rawIncomeTax = state.player.age < 18 ? 0 : Math.round(computeProgressiveIncomeTax(gross) * relocTaxMult);
   const incomeTax = state.career.hasTaxAdvisor ? Math.round(rawIncomeTax * 0.85) : rawIncomeTax;
   const effTaxRate = gross > 0 ? Math.round((incomeTax / gross) * 100) : 0;
@@ -687,6 +708,21 @@ export function continueAsChild(state, kidIndex) {
   if (state.deep) {
     state.deep.extraLeaguesThisYear = [];
     state.deep.governanceRole = null;
+  }
+  if (state.v12) {
+    state.v12.trophyCabinet = [];
+    state.v12.olympicMedals = { gold: 0, silver: 0, bronze: 0 };
+    state.v12.commentary = { network: null, salaryUsd: 0, hotTakes: 0, fired: false };
+    state.v12.politics = { role: null, approval: 50, salaryUsd: 0, billsPassed: 0 };
+    state.v12.memoirPublished = false;
+    state.v12.biopicSold = false;
+    state.v12.bannedByACSU = false;
+    state.v12.stateHonors = [];
+    state.v12.bronzeStatue = false;
+    state.v12.technicalSlump = null;
+    state.v12.dualRole = null;
+    state.v12.dressingChemistry = 75;
+    if (state.v12.gear) state.v12.gear.batSponsor = null;
   }
   state.relationships = newRels;
   state.partner = null;

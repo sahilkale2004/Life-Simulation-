@@ -212,6 +212,21 @@
             </label>
           </div>
 
+          <div class="form-row two-col">
+            <label class="field">
+              <span>Cricket Era</span>
+              <select id="eraSelect">
+                <option value="era2026" selected>2026+ Global T20 &amp; LA28 Era</option>
+                <option value="era2008">2008 IPL Boom Era</option>
+                <option value="era1990">1990s Classic Test Era</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Main Rival Name (Optional)</span>
+              <input id="customRival" type="text" maxlength="26" placeholder="e.g. Vikramaditya Rao" />
+            </label>
+          </div>
+
           <button class="btn btn-primary btn-lg start-submit" type="submit">
             <svg class="icon"><use href="#i-zap" /></svg>
             <span>Start Your Cricket Life</span>
@@ -278,6 +293,7 @@
 
         <!-- Main Scrollable White Journal Timeline -->
         <main id="timelinePane" class="timeline-pane" aria-live="polite">
+          <div id="fanTickerBar" class="fan-ticker-bar"></div>
           <div id="seasonHighlight" class="season-banner hidden"></div>
           <div id="timelineLog" class="timeline-log"></div>
         </main>
