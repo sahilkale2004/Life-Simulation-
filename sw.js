@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Crease & Crown (PWA + Android WebView compatible)
-const CACHE_NAME = "crease-crown-v2.0.0";
+const CACHE_NAME = "crease-crown-v2.1.0";
 const APP_FILES = [
   "./",
   "./index.html",

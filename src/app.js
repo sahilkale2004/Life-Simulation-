@@ -217,6 +217,7 @@ let activePanel = null;
 let moneySubTab = "cashflow";
 let modalQueue = [];
 let modalOpen = false;
+let rewindHistory = [];
 
 // Form state on start screen
 let selectedCountry = "IND";
@@ -418,6 +419,11 @@ function renderAll() {
 
   $("ageUpBtn").disabled = !state.alive;
   $("ageBtnLabel").textContent = state.alive ? "Age" : "End";
+  const rwb = $("rewindAgeBtn");
+  if (rwb) {
+    rwb.disabled = p.age <= 5;
+    rwb.onclick = () => openRewindModal();
+  }
   const fab = $("fastAgeBtn");
   if (fab) {
     fab.classList.toggle("hidden", !state.alive || (p.age >= 12 && p.age < 60));
@@ -518,9 +524,51 @@ function scrollTimelineToBottom() {
   }, 40);
 }
 
+function rewindYears(yrs) {
+  if (!state || yrs < 1 || yrs > 3) return;
+  if (rewindHistory.length >= yrs) {
+    const idx = rewindHistory.length - yrs;
+    const snap = rewindHistory[idx];
+    rewindHistory = rewindHistory.slice(0, idx);
+    state = JSON.parse(snap);
+    toast(`⏪ Rewound ${yrs} year(s) back to Age ${state.player.age} (${state.year})!`, "gold");
+  } else {
+    const drop = Math.min(yrs, Math.max(0, state.player.age - 5));
+    if (drop <= 0) return toast("Already at minimum age 5.", "bad");
+    state.player.age -= drop;
+    state.year -= drop;
+    state.alive = true;
+    addLog(state, `⏪ Turned back the clock by <strong>${drop} year(s)</strong> to Age ${state.player.age} (${state.year}).`, "gold", "Rewind");
+    toast(`⏪ Decreased age by ${drop} year(s)!`, "gold");
+  }
+  saveGame(state);
+  renderAll();
+}
+
+function openRewindModal() {
+  if (!state || modalOpen) return;
+  const p = state.player;
+  queueModal({
+    type: "event",
+    data: {
+      tag: "Time Rewind",
+      title: "Decrease Age / Go Back",
+      body: `Current Age: <strong>${p.age}</strong> (${state.year}). Choose how many years to go back${rewindHistory.length ? ` (${rewindHistory.length} full year snapshot(s) saved)` : ""}:`,
+      choices: [
+        { label: "⏪ Go Back 1 Year", sub: `Return to Age ${Math.max(5, p.age - 1)}`, apply: () => rewindYears(1) },
+        { label: "⏪ Go Back 2 Years", sub: `Return to Age ${Math.max(5, p.age - 2)}`, apply: () => rewindYears(2) },
+        { label: "⏪ Go Back 3 Years", sub: `Return to Age ${Math.max(5, p.age - 3)}`, apply: () => rewindYears(3) },
+      ],
+    },
+  });
+  drainModalQueue();
+}
+
 // ==================== AGE UP & PROGRESSION ENGINE ====================
 function ageUp() {
   if (!state || !state.alive || modalOpen) return;
+  rewindHistory.push(JSON.stringify(state));
+  if (rewindHistory.length > 3) rewindHistory.shift();
   const p = state.player;
   const cr = state.career;
   const c = getCountry(p.countryId);
