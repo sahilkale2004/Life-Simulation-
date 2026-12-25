@@ -150,7 +150,10 @@
     const label = $("enterLabel");
     if (btn) btn.disabled = true;
     if (label) label.textContent = "LAUNCHING…";
-    const target = (latestRemote && latestRemote.gameUrl) || CFG.gameUrl || "../index.html";
+    const isApkLocal = location.hostname === "creaseandcrown.local";
+    const target = isApkLocal
+      ? "../index.html"
+      : (latestRemote && latestRemote.gameUrl) || CFG.gameUrl || "../index.html";
     location.href = target;
   }
 

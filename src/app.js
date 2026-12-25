@@ -878,9 +878,19 @@ function showEventModal(ev) {
     b.className = "choice-btn";
     b.innerHTML = `<strong>${esc(ch.label)}</strong><span>${esc(ch.sub || "")}</span>`;
     b.addEventListener("click", () => {
-      ch.apply(state);
-      syncOvr(state);
-      closeEventModal();
+      try {
+        if (typeof ch.apply === "function") {
+          ch.apply(state);
+        } else if (typeof ch.effect === "function") {
+          const msg = ch.effect(state);
+          if (typeof msg === "string" && msg) {
+            addLog(state, msg, ch.tone === "danger" ? "bad" : ch.tone === "emerald" ? "good" : "gold", ev.tag || "Event");
+          }
+        }
+        syncOvr(state);
+      } finally {
+        closeEventModal();
+      }
     });
     choicesEl.appendChild(b);
   });
@@ -1700,39 +1710,48 @@ function renderSheetPanel(panel) {
         const scoreLine = scen.mode === "bat"
           ? `Runs: <b>${scen.runsScored}/${scen.targetRuns}</b> · Balls Left: <b>${scen.ballsLeft}</b> · Wkts Lost: ${scen.wicketsLost}`
           : `Target to Defend: <b>${scen.targetRuns}</b> · Conceded: <b>${scen.runsConceded}</b> · Balls Left: <b>${scen.ballsLeft}</b>`;
-        const btns = scen.finished
-          ? `<button class="btn btn-primary" id="closeClutchDone">Continue</button>`
+        $("eventTag").textContent = "6-Ball Clutch Over";
+        $("eventTag").className = "chip chip-sky";
+        $("eventAge").textContent = esc(scen.venue);
+        $("eventTitle").textContent = scen.title;
+        $("eventBody").innerHTML = `
+          <p style="margin:0;font-size:13px">${scoreLine}</p>
+          <div class="clutch-log">${scen.log.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
+        `;
+        const choicesEl = $("eventChoices");
+        choicesEl.innerHTML = "";
+        const options = scen.finished
+          ? [{ id: "done", label: "Continue", sub: scen.won ? "Claim MoTM plaque & fame" : "Return to pavilion" }]
           : scen.mode === "bat"
-          ? `<button class="btn btn-danger" data-ct="lofted">Lofted Drive (4/6)</button>
-             <button class="btn btn-emerald" data-ct="rotate">Rotate Strike (1/2)</button>
-             <button class="btn btn-ghost" data-ct="defend">Defend / Place</button>`
-          : `<button class="btn btn-danger" data-ct="yorker">Nail Yorker</button>
-             <button class="btn btn-gold" data-ct="bouncer">Sharp Bouncer</button>
-             <button class="btn btn-emerald" data-ct="slower">Deceptive Slower</button>`;
-        $("modalContainer").innerHTML = `
-          <div class="modal-card">
-            <div class="modal-head"><h3>${esc(scen.title)}</h3><span class="chip chip-sky">${esc(scen.venue)}</span></div>
-            <p style="margin:6px 0;font-size:13px">${scoreLine}</p>
-            <div class="clutch-log">${scen.log.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
-            <div class="modal-actions">${btns}</div>
-          </div>`;
-        $("modalBackdrop").classList.remove("hidden");
-        modalOpen = true;
-        if (scen.finished) {
-          $("closeClutchDone").onclick = () => {
-            $("modalBackdrop").classList.add("hidden");
-            modalOpen = false;
-            addLog(state, `${scen.won ? "🏆 WON" : "💔 LOST"} ${scen.title} at ${scen.venue}!`, scen.won ? "gold" : "bad", "Clutch");
-            saveGame(state); renderAll();
-          };
-        } else {
-          $("modalContainer").querySelectorAll("[data-ct]").forEach((b) => {
-            b.onclick = () => {
-              playClutchDelivery(state, scen, b.dataset.ct);
+          ? [
+              { id: "lofted", label: "Lofted Drive (4/6)", sub: "High reward, boundary or wicket risk" },
+              { id: "rotate", label: "Rotate Strike (1/2)", sub: "Keep scoreboard ticking safely" },
+              { id: "defend", label: "Defend / Place", sub: "Play with soft hands" },
+            ]
+          : [
+              { id: "yorker", label: "Nail Yorker", sub: "Aim for the base of off stump" },
+              { id: "bouncer", label: "Sharp Bouncer", sub: "Test the batter's hook shot" },
+              { id: "slower", label: "Deceptive Slower", sub: "Take pace off the ball" },
+            ];
+        options.forEach((opt) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "choice-btn";
+          b.innerHTML = `<strong>${esc(opt.label)}</strong><span>${esc(opt.sub)}</span>`;
+          b.addEventListener("click", () => {
+            if (opt.id === "done") {
+              addLog(state, `${scen.won ? "🏆 WON" : "💔 LOST"} ${scen.title} at ${scen.venue}!`, scen.won ? "gold" : "bad", "Clutch");
+              closeEventModal();
+            } else {
+              playClutchDelivery(state, scen, opt.id);
               renderClutchModal();
-            };
+            }
           });
-        }
+          choicesEl.appendChild(b);
+        });
+        $("eventBackdrop").classList.remove("hidden");
+        $("eventBackdrop").setAttribute("aria-hidden", "false");
+        modalOpen = true;
       };
       renderClutchModal();
     };

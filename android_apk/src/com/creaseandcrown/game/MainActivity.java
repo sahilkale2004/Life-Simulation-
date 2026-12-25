@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     private static final String APP_HOST = "creaseandcrown.local";
     private static final String APP_ORIGIN = "https://" + APP_HOST;
     private static final String START_URL = APP_ORIGIN + "/launcher/index.html";
-    private static final String APP_VERSION = "1.0.0";
+    private static final String APP_VERSION = "1.2.1";
 
     private WebView webView;
 
