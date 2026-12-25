@@ -154,6 +154,22 @@ import {
   tickAlternateCareerYear,
   workOvertimeAction,
 } from "./alternateCareers.js";
+import {
+  DATING_PROFILES,
+  INDIAN_CRIMES,
+  RENTAL_PROPERTIES,
+  STARTUP_IDEAS,
+  buyRentalProperty,
+  commitCrimeAction,
+  doWellnessTreatment,
+  ensureIndianPackFields,
+  hireBailLawyer,
+  hostIndianWedding,
+  launchOrGrowStartup,
+  matchDatingProfile,
+  renovateAndFlipRental,
+  tickIndianPackYear,
+} from "./indianLifePack.js";
 
 let state = null;
 let activePanel = null;
@@ -573,6 +589,8 @@ function ageUp() {
   worldLogs.forEach((wl) => addLog(state, wl, wl.includes("🚨") || wl.includes("📉") ? "bad" : "gold", "World"));
   const altLogs = tickAlternateCareerYear(state);
   altLogs.forEach((al) => addLog(state, al, "gold", "Career"));
+  const indLogs = tickIndianPackYear(state);
+  indLogs.forEach((il) => addLog(state, il, il.includes("⛓️") ? "bad" : "good", "Life"));
 
   // BitLife-style Age 18 Graduation: Choose Your Real-Life Career Path!
   if (p.age === 18 && !ensureAltCareerFields(state).careerChosenAt18) {
@@ -1315,6 +1333,31 @@ function renderSheetPanel(panel) {
           </button>
         </div>
       </div>
+      <div class="panel-section">
+        <h3>🧘 Wellness, Ayurveda &amp; Longevity</h3>
+        <div class="action-list">
+          <button class="action-row" data-well="yoga"><div class="action-row-main"><strong>Rishikesh Yoga &amp; Ayurveda Retreat</strong><span>Health +8, Happiness +8</span></div><div class="action-row-meta">${formatMoney(18000, p.countryId)}</div></button>
+          <button class="action-row" data-well="therapy"><div class="action-row-main"><strong>Confidential Therapy Session</strong><span>Clear burnout · Happiness +10</span></div><div class="action-row-meta">${formatMoney(12000, p.countryId)}</div></button>
+          <button class="action-row" data-well="cosmetic"><div class="action-row-main"><strong>Celebrity Grooming &amp; Hair Restoration</strong><span>Fame +4, Happiness +6</span></div><div class="action-row-meta">${formatMoney(35000, p.countryId)}</div></button>
+          <button class="action-row" data-well="longevity"><div class="action-row-main"><strong>Stem-Cell Longevity Clinic</strong><span>Health +14 · Slow aging</span></div><div class="action-row-meta">${formatMoney(140000, p.countryId)}</div></button>
+        </div>
+      </div>
+      <div class="panel-section">
+        <h3>🕵️ Underworld &amp; High-Risk Hustles</h3>
+        <div class="action-list">
+          ${(() => {
+            const ip = ensureIndianPackFields(state);
+            if (ip.jailYearsLeft > 0) {
+              return `<div class="log-entry bad">⛓️ Locked up in <strong>${esc(ip.prisonName)}</strong> (${ip.jailYearsLeft} yrs left)</div>
+                <button class="action-row" id="bailLawyerBtn"><div class="action-row-main"><strong>Hire Senior Supreme Court Advocate</strong><span>File urgent bail plea (65% success)</span></div><div class="action-row-meta">${formatMoney(180000, p.countryId)}</div></button>`;
+            }
+            return INDIAN_CRIMES.map((cr) => `<button class="action-row" data-crime="${cr.id}">
+              <div class="action-row-main"><strong>${cr.name}</strong><span>Payout ${formatMoney(cr.payoutUsd, p.countryId)} · ${Math.round(cr.risk * 100)}% raid risk</span></div>
+              <div class="action-row-meta" style="color:var(--danger)">Risk It</div>
+            </button>`).join("");
+          })()}
+        </div>
+      </div>
     `;
     const pcBtn = $("pressConfBtn");
     if (pcBtn) pcBtn.onclick = () => {
@@ -1349,6 +1392,29 @@ function renderSheetPanel(panel) {
       const r = sellBiopicRights(state);
       toast(r.msg, r.ok ? "gold" : "bad");
       if (r.ok) addLog(state, r.msg, "gold", "Biopic");
+      saveGame(state); renderAll();
+    };
+    body.querySelectorAll("[data-well]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = doWellnessTreatment(state, btn.dataset.well);
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (r.ok) addLog(state, r.msg, "good", "Wellness");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-crime]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = commitCrimeAction(state, btn.dataset.crime);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        addLog(state, r.msg, r.ok ? "gold" : "bad", "Underworld");
+        saveGame(state); renderAll();
+      };
+    });
+    const blb = $("bailLawyerBtn");
+    if (blb) blb.onclick = () => {
+      const r = hireBailLawyer(state);
+      toast(r.msg, r.ok ? "good" : "bad");
+      addLog(state, r.msg, r.ok ? "good" : "bad", "Court");
       saveGame(state); renderAll();
     };
     body.querySelectorAll("[data-act]").forEach((btn) => {
@@ -2476,6 +2542,43 @@ function renderSheetPanel(panel) {
                 </button>
               </div>
             </div>
+            ${(() => {
+              const ip = ensureIndianPackFields(state);
+              const stageLabels = ["", "Seed Stage (Raise Series A)", "Series A (Raise Series B)", "Unicorn (Ring NSE/BSE IPO Bell!)"];
+              return `
+                <div class="panel-section">
+                  <h3>🏠 Indian Real Estate Landlord &amp; Flipping</h3>
+                  <div class="action-list">
+                    ${RENTAL_PROPERTIES.map((rp) => `<button class="action-row" data-buyrent="${rp.id}" ${p.cashUsd < rp.costUsd ? "disabled" : ""}>
+                      <div class="action-row-main"><strong>${rp.name}</strong><span>Rent: +${formatMoney(rp.rentUsd, p.countryId)}/yr</span></div>
+                      <div class="action-row-meta">${formatMoney(rp.costUsd, p.countryId)}</div>
+                    </button>`).join("")}
+                    ${ip.rentals.map((r) => `<div class="action-row" style="cursor:default;flex-wrap:wrap">
+                      <div class="action-row-main" style="flex:1;min-width:155px">
+                        <strong>${esc(r.name)}</strong>
+                        <span>Val: ${formatMoney(r.valueUsd, p.countryId)} · Rent ${formatMoney(r.rentUsd, p.countryId)}/yr</span>
+                      </div>
+                      <div style="display:flex;gap:5px">
+                        ${!r.renovated ? `<button class="btn btn-sm btn-gold" data-renorent="${r.uid}">Renovate (+32%)</button>` : ""}
+                        <button class="btn btn-sm btn-emerald" data-fliprent="${r.uid}">Flip / Sell</button>
+                      </div>
+                    </div>`).join("")}
+                  </div>
+                </div>
+                <div class="panel-section">
+                  <h3>🦄 Interactive Indian Startup Builder</h3>
+                  <div class="action-list">
+                    ${!ip.startup ? STARTUP_IDEAS.map((stI) => `<button class="action-row" data-launchst="${stI.id}" ${p.cashUsd < stI.seedCostUsd ? "disabled" : ""}>
+                      <div class="action-row-main"><strong>Launch ${stI.name}</strong><span>Seed round · Grow to Shark Tank &amp; NSE IPO</span></div>
+                      <div class="action-row-meta">${formatMoney(stI.seedCostUsd, p.countryId)}</div>
+                    </button>`).join("") : `<button class="action-row" id="growStartupBtn">
+                      <div class="action-row-main"><strong>${esc(ip.startup.name)} (${ip.startup.equityPct}% equity)</strong><span>Val: ${formatMoney(ip.startup.valuationUsd, p.countryId)} · Next: ${stageLabels[ip.startup.stage] || "IPO"}</span></div>
+                      <div class="action-row-meta" style="color:var(--emerald)">Scale Up →</div>
+                    </button>`}
+                  </div>
+                </div>
+              `;
+            })()}
           `;
         })()}
       `;
@@ -2653,6 +2756,45 @@ function renderSheetPanel(panel) {
       const r = sponsorStadiumStand(state);
       toast(r.msg, r.ok ? "gold" : "bad");
       if (r.ok) addLog(state, r.msg, "gold", "Legacy");
+      saveGame(state); renderAll();
+    };
+    body.querySelectorAll("[data-buyrent]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = buyRentalProperty(state, btn.dataset.buyrent);
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (r.ok) addLog(state, r.msg, "good", "Property");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-renorent]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = renovateAndFlipRental(state, btn.dataset.renorent, false);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Property");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-fliprent]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = renovateAndFlipRental(state, btn.dataset.fliprent, true);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Property");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-launchst]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = launchOrGrowStartup(state, btn.dataset.launchst);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Startup");
+        saveGame(state); renderAll();
+      };
+    });
+    const gsb = body.querySelector("#growStartupBtn");
+    if (gsb) gsb.onclick = () => {
+      const r = launchOrGrowStartup(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Startup");
       saveGame(state); renderAll();
     };
 
@@ -3020,6 +3162,19 @@ function renderSheetPanel(panel) {
         </div>
       </div>
       <div class="panel-section">
+        <h3>💘 Dating App &amp; Big Fat Indian Wedding</h3>
+        <div class="action-list">
+          ${!state.partner ? DATING_PROFILES.map((dp2, idx) => `<button class="action-row" data-matchprof="${idx}">
+            <div class="action-row-main"><strong>${dp2.name} (${dp2.job})</strong><span>${dp2.vibe} · Net Worth ${formatMoney(dp2.netWorthUsd, p.countryId)}</span></div>
+            <div class="action-row-meta" style="color:var(--emerald)">Swipe ♥</div>
+          </button>`).join("") : !state.partner.married ? `
+            <button class="action-row" data-wed="court"><div class="action-row-main"><strong>Simple Court Marriage</strong><span>Minimalist ceremony</span></div><div class="action-row-meta">${formatMoney(5000, p.countryId)}</div></button>
+            <button class="action-row" data-wed="goa"><div class="action-row-main"><strong>Goa Sunset Beach Wedding</strong><span>2-day destination bash (+6 Fame)</span></div><div class="action-row-meta">${formatMoney(220000, p.countryId)}</div></button>
+            <button class="action-row" data-wed="palace"><div class="action-row-main"><strong>Udaipur Royal Palace Wedding</strong><span>Big Fat Royal Wedding (+12 Fame)</span></div><div class="action-row-meta">${formatMoney(850000, p.countryId)}</div></button>
+          ` : `<div class="log-entry good">💍 Happily married to <strong>${esc(state.partner.name)}</strong>!</div>`}
+        </div>
+      </div>
+      <div class="panel-section">
         <h3>Lifestyle &amp; Recovery</h3>
         <div class="action-list">
           <button class="action-row" data-life="spa" ${state.flags.usedActionsThisYear.life_spa || p.cashUsd < 1500 ? "disabled" : ""}>
@@ -3251,6 +3406,22 @@ function renderSheetPanel(panel) {
       });
     });
     const trustBtn = $("trustBtn");
+    body.querySelectorAll("[data-matchprof]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = matchDatingProfile(state, Number(btn.dataset.matchprof));
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (r.ok) addLog(state, r.msg, "good", "Dating");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-wed]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = hostIndianWedding(state, btn.dataset.wed);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Wedding");
+        saveGame(state); renderAll();
+      };
+    });
     if (trustBtn) {
       trustBtn.addEventListener("click", () => {
         if (p.cashUsd < 45000) return;

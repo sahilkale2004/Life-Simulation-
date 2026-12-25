@@ -22,6 +22,7 @@ import { BAT_SPONSORS, ERAS, ensureMatchEngineFields } from "./matchEngine.js";
 import { ensureDramaFields } from "./dramaAndLaw.js";
 import { ensureEmpireWorldFields } from "./empireAndWorld.js";
 import { ensureAltCareerFields, switchCareerTrack } from "./alternateCareers.js";
+import { ensureIndianPackFields } from "./indianLifePack.js";
 
 const SAVE_KEY = "crease_and_crown_save_v1";
 
@@ -289,6 +290,7 @@ export function ensureEstateFields(state) {
   ensureDramaFields(state);
   ensureEmpireWorldFields(state);
   ensureAltCareerFields(state);
+  ensureIndianPackFields(state);
   return state;
 }
 
@@ -305,7 +307,9 @@ export function getNetWorthUsd(state) {
   const hobbyVal = (v.luxuryHobbies || []).reduce((s, h) => s + (h.costUsd || 0), 0);
   const vcVal = (v.vcPortfolio || []).reduce((s, d) => s + (d.valueUsd || 0), 0);
   const studioVal = state.altCareer?.studioValUsd || 0;
-  return Math.round(state.player.cashUsd + assetValue + empireVal + stockVal + sisterVal + hobbyVal + vcVal + studioVal - getTotalLiabilitiesUsd(state));
+  const rentalVal = (state.indPack?.rentals || []).reduce((s, r) => s + (r.valueUsd || 0), 0);
+  const startupVal = state.indPack?.startup ? Math.round(state.indPack.startup.valuationUsd * ((state.indPack.startup.equityPct || 50) / 100)) : 0;
+  return Math.round(state.player.cashUsd + assetValue + empireVal + stockVal + sisterVal + hobbyVal + vcVal + studioVal + rentalVal + startupVal - getTotalLiabilitiesUsd(state));
 }
 
 export function getBattingAverage(st) {

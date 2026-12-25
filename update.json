@@ -1,8 +1,8 @@
 {
   "app": "Crease & Crown",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "build": "2026.12.25",
-  "storageBytes": 420000,
+  "storageBytes": 450000,
   "gameUrl": "https://sahilkale2004.github.io/Life-Simulation-/index.html",
   "files": [
     "index.html",
@@ -30,9 +30,11 @@
     "src/marketsAndSociety.js",
     "src/dramaAndLaw.js",
     "src/empireAndWorld.js",
-    "src/alternateCareers.js"
+    "src/alternateCareers.js",
+    "src/indianLifePack.js"
   ],
   "changelog": [
+    "v1.5.0: Indian Life Pack — Underworld/Tihar Jail & Bail, Rishikesh Yoga/Ayurveda/Longevity, Indian Dating App & Udaipur Royal Wedding, Bandra/DLF Real Estate Flipping & Shark Tank -> NSE/BSE Startup IPO.",
     "v1.4.0: Age- & Degree-Gated Real-Life Careers, Age-18 Graduation Path Picker, Teen Jobs, Student Loans, Layoffs, Pensions & 5 New Careers (Scientist, Architect, Chef, Military, Creator).",
     "v1.3.0: BitLife-style Alternate Careers — Movie Actor, Film Producer, Corporate CEO, Musician, Surgeon, Lawyer & Pilot.",
     "v1.2.0: Interactive 6-Ball Clutch Over, Tour Pitch Conditions, Bat Craft & Technical Slumps.",
