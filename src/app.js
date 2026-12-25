@@ -156,14 +156,17 @@ import {
 } from "./alternateCareers.js";
 import {
   DATING_PROFILES,
+  HIRED_CRIMINALS,
   INDIAN_CRIMES,
   RENTAL_PROPERTIES,
   STARTUP_IDEAS,
+  attemptPrisonBreak,
   buyRentalProperty,
   commitCrimeAction,
   doWellnessTreatment,
   ensureIndianPackFields,
   hireBailLawyer,
+  hireCriminalAction,
   hostIndianWedding,
   launchOrGrowStartup,
   matchDatingProfile,
@@ -172,6 +175,7 @@ import {
 } from "./indianLifePack.js";
 import {
   ROYAL_TREASURES,
+  abdicateThroneToChild,
   buyRoyalTreasure,
   convertPalaceHotel,
   ensureRoyaltyFields,
@@ -1337,6 +1341,10 @@ function renderSheetPanel(panel) {
             <div class="action-row-main"><strong>Royal Annadanam &amp; Temple Heritage Trust</strong><span>Public Approval +10% · Reputation +7</span></div>
             <div class="action-row-meta">${state.flags.usedActionsThisYear.annadanam ? "Funded" : formatMoney(85000, p.countryId)}</div>
           </button>
+          ${ry.isReigningMonarch && state.kids.length > 0 ? `<button class="action-row" id="abdicateBtn">
+            <div class="action-row-main"><strong style="color:var(--amber)">Abdicate Throne to Your Heir</strong><span>Step down &amp; give the Gaddi to ${esc(state.kids[0].name)}</span></div>
+            <div class="action-row-meta">Abdicate</div>
+          </button>` : ""}
           ${!state.partner ? `<button class="action-row" id="marryRoyalBtn2" ${p.age < 18 ? "disabled" : ""}>
             <div class="action-row-main"><strong>Royal Alliance Marriage</strong><span>Marry into a sister Princely House</span></div>
             <div class="action-row-meta">Alliance 👑</div>
@@ -1405,6 +1413,13 @@ function renderSheetPanel(panel) {
       const r = hostRoyalAnnadanam(state);
       toast(r.msg, r.ok ? "good" : "bad");
       if (r.ok) addLog(state, r.msg, "good", "Trust");
+      saveGame(state); renderAll();
+    };
+    const abd = $("abdicateBtn");
+    if (abd) abd.onclick = () => {
+      const r = abdicateThroneToChild(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Abdication");
       saveGame(state); renderAll();
     };
     const mrb2 = $("marryRoyalBtn2");
@@ -1515,11 +1530,15 @@ function renderSheetPanel(panel) {
             const ip = ensureIndianPackFields(state);
             if (ip.jailYearsLeft > 0) {
               return `<div class="log-entry bad">⛓️ Locked up in <strong>${esc(ip.prisonName)}</strong> (${ip.jailYearsLeft} yrs left)</div>
-                <button class="action-row" id="bailLawyerBtn"><div class="action-row-main"><strong>Hire Senior Supreme Court Advocate</strong><span>File urgent bail plea (65% success)</span></div><div class="action-row-meta">${formatMoney(180000, p.countryId)}</div></button>`;
+                <button class="action-row" id="bailLawyerBtn"><div class="action-row-main"><strong>Hire Senior Supreme Court Advocate</strong><span>File urgent bail plea (65% success)</span></div><div class="action-row-meta">${formatMoney(180000, p.countryId)}</div></button>
+                <button class="action-row" id="jailBreakBtn"><div class="action-row-main"><strong>Bribe Guards &amp; Escape Prison</strong><span>45% escape odds · +3 yrs if caught</span></div><div class="action-row-meta">${formatMoney(95000, p.countryId)}</div></button>`;
             }
             return INDIAN_CRIMES.map((cr) => `<button class="action-row" data-crime="${cr.id}">
               <div class="action-row-main"><strong>${cr.name}</strong><span>Payout ${formatMoney(cr.payoutUsd, p.countryId)} · ${Math.round(cr.risk * 100)}% raid risk</span></div>
               <div class="action-row-meta" style="color:var(--danger)">Risk It</div>
+            </button>`).join("") + HIRED_CRIMINALS.map((hc) => `<button class="action-row" data-hirecrim="${hc.id}" ${p.cashUsd < hc.costUsd ? "disabled" : ""}>
+              <div class="action-row-main"><strong>🕶️ ${hc.name}</strong><span>${hc.desc}</span></div>
+              <div class="action-row-meta" style="color:var(--danger)">${formatMoney(hc.costUsd, p.countryId)}</div>
             </button>`).join("");
           })()}
         </div>
@@ -1583,6 +1602,21 @@ function renderSheetPanel(panel) {
       addLog(state, r.msg, r.ok ? "good" : "bad", "Court");
       saveGame(state); renderAll();
     };
+    const jbb = $("jailBreakBtn");
+    if (jbb) jbb.onclick = () => {
+      const r = attemptPrisonBreak(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      addLog(state, r.msg, r.ok ? "gold" : "bad", "Prison");
+      saveGame(state); renderAll();
+    };
+    body.querySelectorAll("[data-hirecrim]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = hireCriminalAction(state, btn.dataset.hirecrim);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        addLog(state, r.msg, r.ok ? "gold" : "bad", "Syndicate");
+        saveGame(state); renderAll();
+      };
+    });
     body.querySelectorAll("[data-act]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const act = CRICKETER_ACTIVITIES.find((x) => x.id === btn.dataset.act);

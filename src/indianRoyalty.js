@@ -44,6 +44,8 @@ export function ensureRoyaltyFields(state) {
       docuseriesSold: false,
       royalMpRole: null,
       annadanamCount: 0,
+      isReigningMonarch: false,
+      abdicated: false,
     };
   }
   return state.royalty;
@@ -55,27 +57,45 @@ export function initRoyalBirth(state, houseId = null) {
   r.isRoyal = true;
   r.houseId = house.id;
   r.houseName = house.name;
-  r.title = state.player.age >= 25 ? house.titleMale : house.heirTitle;
+  r.isReigningMonarch = false;
+  r.abdicated = false;
+  r.title = house.heirTitle;
   r.palaceName = house.palace;
-  r.prestige = 78;
+  r.prestige = 72;
   r.publicApproval = 74;
-  r.heritageIncomeUsd = house.annualYieldUsd;
-  state.player.cashUsd += Math.round(house.treasuryUsd * 0.25);
+  r.heritageIncomeUsd = Math.round(house.annualYieldUsd * 0.35);
+  state.player.cashUsd += Math.round(house.treasuryUsd * 0.12);
   state.player.fame = clamp(state.player.fame + 35);
   state.player.reputation = clamp(state.player.reputation + 15);
   return r;
 }
 
-export function ascendRoyalThrone(state) {
+export function ascendRoyalThrone(state, reason = "succession") {
   const r = ensureRoyaltyFields(state);
-  if (!r.isRoyal) return null;
+  if (!r.isRoyal || r.isReigningMonarch) return null;
   const house = INDIAN_ROYAL_HOUSES.find((h) => h.id === r.houseId);
-  if (!house || r.title === house.titleMale) return null;
+  if (!house) return null;
+  r.isReigningMonarch = true;
   r.title = house.titleMale;
-  r.prestige = clamp(r.prestige + 12);
-  const inheritance = Math.round(house.treasuryUsd * 0.5);
+  r.prestige = clamp(r.prestige + 16);
+  r.heritageIncomeUsd = Math.max(r.heritageIncomeUsd, house.annualYieldUsd);
+  const inheritance = Math.round(house.treasuryUsd * 0.55);
   state.player.cashUsd += inheritance;
-  return `👑 CORONATION (Rajyabhishek): You ascended the Gaddi as **${r.title} of ${r.houseName}**! Inherited ${formatMoney(inheritance, state.player.countryId)} from the Royal Trust.`;
+  const why = reason === "abdication"
+    ? "Your reigning parent chose to step down and abdicate the Gaddi to you"
+    : "Following the passing of the reigning monarch";
+  return `👑 CORONATION (Rajyabhishek): ${why}! You are now **${r.title} of ${r.houseName}** and inherited ${formatMoney(inheritance, state.player.countryId)}.`;
+}
+
+export function abdicateThroneToChild(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal || !r.isReigningMonarch) return { ok: false, msg: "Only the reigning King/Nawab can abdicate." };
+  if (!state.kids || !state.kids.length) return { ok: false, msg: "You need an heir (child) to abdicate the throne to." };
+  r.isReigningMonarch = false;
+  r.abdicated = true;
+  r.title = `Rajmata / Senior ${r.title}`;
+  r.prestige = clamp(r.prestige + 6);
+  return { ok: true, msg: `👑 You gracefully abdicated the Gaddi! Your heir (${state.kids[0].name}) will take the crown when you pass the legacy.` };
 }
 
 export function hostRoyalDurbar(state) {
@@ -218,9 +238,18 @@ export function tickRoyaltyYear(state) {
   const r = ensureRoyaltyFields(state);
   if (!r.isRoyal) return [];
   const logs = [];
-  if (state.player.age === 25) {
-    const coro = ascendRoyalThrone(state);
-    if (coro) logs.push(coro);
+  // Check if reigning parent passed away or abdicated!
+  const father = (state.relationships || []).find((x) => x.role === "Father");
+  const mother = (state.relationships || []).find((x) => x.role === "Mother");
+  const bothDead = (!father || !father.alive) && (!mother || !mother.alive);
+  if (!r.isReigningMonarch && !r.abdicated) {
+    if (bothDead || (father && !father.alive && state.player.age >= 18)) {
+      const coro = ascendRoyalThrone(state, "death");
+      if (coro) logs.push(coro);
+    } else if (state.player.age >= 24 && ((father && father.alive && father.age >= 64) || (mother && mother.alive && mother.age >= 64)) && Math.random() < 0.16) {
+      const coro = ascendRoyalThrone(state, "abdication");
+      if (coro) logs.push(coro);
+    }
   }
   if (r.heritageIncomeUsd > 0) {
     logs.push(`🏰 Royal Palace Trust & Heritage yielded <strong>+${formatMoney(r.heritageIncomeUsd, state.player.countryId)}</strong>.`);

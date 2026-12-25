@@ -6,6 +6,35 @@ export const INDIAN_CRIMES = [
   { id: "hawala", name: "Underground Hawala Transfer", payoutUsd: 260000, risk: 0.32, jailYrs: 3 },
   { id: "luxury_smuggle", name: "Duty-Free Supercar / Gold Smuggling", payoutUsd: 650000, risk: 0.48, jailYrs: 5 },
   { id: "satta", name: "Illegal Cricket Satta Syndicate", payoutUsd: 950000, risk: 0.55, jailYrs: 7 },
+  { id: "extortion", name: "Underworld Hafta / Protection Racket", payoutUsd: 540000, risk: 0.44, jailYrs: 5 },
+  { id: "benami", name: "Benami Black-Money Land Grab", payoutUsd: 1250000, risk: 0.58, jailYrs: 8 },
+];
+
+export const HIRED_CRIMINALS = [
+  {
+    id: "hitman",
+    name: "Hire Supari Hitman (Underworld Enforcer)",
+    costUsd: 350000,
+    desc: "Silence a rival or blackmailer (+$900K seized assets, 38% life-jail risk)",
+  },
+  {
+    id: "hacker",
+    name: "Hire Dark-Web Cyber Hacker Crew",
+    costUsd: 140000,
+    desc: "Wipe criminal record & siphon $380K from offshore accounts (28% risk)",
+  },
+  {
+    id: "fixer_cop",
+    name: "Bribe Corrupt Syndicate Inspector",
+    costUsd: 110000,
+    desc: "Buy police protection (halves next raid risk & +$180K cut)",
+  },
+  {
+    id: "cartel_smuggler",
+    name: "Hire D-Company Smuggling Syndicate",
+    costUsd: 260000,
+    desc: "Run international contraband route (+$850K payout, 35% risk)",
+  },
 ];
 
 export const DATING_PROFILES = [
@@ -40,6 +69,8 @@ export function ensureIndianPackFields(state) {
       addiction: null, // null | "Late-Night Partying" | "High-Stakes Gambling"
       rentals: [], // { uid, name, valueUsd, rentUsd, renovated }
       startup: null, // { name, stage: 1..4, valuationUsd, equityPct }
+      policeProtection: false,
+      hiredCrewCount: 0,
     };
   }
   return state.indPack;
@@ -51,7 +82,9 @@ export function commitCrimeAction(state, crimeId) {
   const cr = INDIAN_CRIMES.find((c) => c.id === crimeId);
   if (!cr) return { ok: false, msg: "Unknown hustle." };
 
-  if (Math.random() < cr.risk) {
+  const effectiveRisk = ip.policeProtection ? cr.risk * 0.5 : cr.risk;
+  ip.policeProtection = false;
+  if (Math.random() < effectiveRisk) {
     ip.jailYearsLeft = cr.jailYrs;
     ip.prisonName = state.player.countryId === "IND" ? pickRandom(["Tihar Jail (Delhi)", "Arthur Road Jail (Mumbai)"]) : "Maximum Security Prison";
     ip.criminalRecord += 1;
@@ -75,6 +108,69 @@ export function hireBailLawyer(state) {
     return { ok: true, msg: `⚖️ BAIL GRANTED! Senior Advocate secured your immediate release from ${ip.prisonName}!` };
   }
   return { ok: false, msg: "⚖️ Bail plea rejected by the bench. Serve out or appeal next year." };
+}
+
+export function hireCriminalAction(state, hireId) {
+  const ip = ensureIndianPackFields(state);
+  if (ip.jailYearsLeft > 0) return { ok: false, msg: `Locked in ${ip.prisonName} — use Bail or Prison Break.` };
+  const hc = HIRED_CRIMINALS.find((h) => h.id === hireId);
+  if (!hc) return { ok: false, msg: "Syndicate contact unavailable." };
+  if (state.player.cashUsd < hc.costUsd) return { ok: false, msg: `Need ${formatMoney(hc.costUsd, state.player.countryId)} upfront.` };
+  state.player.cashUsd -= hc.costUsd;
+  ip.hiredCrewCount += 1;
+
+  if (hireId === "hitman") {
+    if (Math.random() < 0.38) {
+      ip.jailYearsLeft = 14;
+      ip.prisonName = state.player.countryId === "IND" ? "Tihar Jail (High-Security Ward)" : "Maximum Security Prison";
+      ip.criminalRecord += 2;
+      state.player.reputation = clamp(state.player.reputation - 40);
+      return { ok: false, msg: `🚨 STF ENCOUNTER & ARREST! Your hired supari hitman flipped and named you! Sentenced to 14 years in ${ip.prisonName}.` };
+    }
+    state.player.cashUsd += 900000;
+    state.player.reputation = clamp(state.player.reputation - 10);
+    return { ok: true, msg: `🕶️ Supari contract executed cleanly. Rival eliminated & ${formatMoney(900000, state.player.countryId)} recovered.` };
+  }
+  if (hireId === "hacker") {
+    if (Math.random() < 0.28) {
+      ip.jailYearsLeft = 4;
+      ip.prisonName = "Arthur Road Jail (Mumbai)";
+      ip.criminalRecord += 1;
+      return { ok: false, msg: `🚨 CYBER CELL TRACE! Hackers were traced to your IP — jailed 4 years!` };
+    }
+    ip.criminalRecord = 0;
+    state.player.cashUsd += 380000;
+    return { ok: true, msg: `💻 Cyber crew wiped your criminal record & siphoned ${formatMoney(380000, state.player.countryId)}!` };
+  }
+  if (hireId === "fixer_cop") {
+    ip.policeProtection = true;
+    state.player.cashUsd += 180000;
+    return { ok: true, msg: `🚓 Corrupt Inspector on payroll! Raid risk halved for your next hustle + ${formatMoney(180000, state.player.countryId)} kickback.` };
+  }
+  // cartel_smuggler
+  if (Math.random() < 0.35) {
+    ip.jailYearsLeft = 6;
+    ip.prisonName = "Tihar Jail (Delhi)";
+    ip.criminalRecord += 1;
+    return { ok: false, msg: `🚨 DRI CUSTOMS BUST! Contraband shipment seized — 6 years in Tihar Jail.` };
+  }
+  state.player.cashUsd += 850000;
+  return { ok: true, msg: `🚢 Smuggling cartel delivered the shipment! Cleared ${formatMoney(850000, state.player.countryId)}.` };
+}
+
+export function attemptPrisonBreak(state) {
+  const ip = ensureIndianPackFields(state);
+  if (ip.jailYearsLeft <= 0) return { ok: false, msg: "Not in jail." };
+  const cost = 95000;
+  if (state.player.cashUsd < cost) return { ok: false, msg: `Need ${formatMoney(cost, state.player.countryId)} to bribe guards.` };
+  state.player.cashUsd -= cost;
+  if (Math.random() < 0.45) {
+    ip.jailYearsLeft = 0;
+    state.player.reputation = clamp(state.player.reputation - 15);
+    return { ok: true, msg: `🏃 BRIBED GUARDS & ESCAPED ${ip.prisonName}! You're back on the streets.` };
+  }
+  ip.jailYearsLeft += 3;
+  return { ok: false, msg: `🚨 Escape foiled! Sentence extended by +3 years in ${ip.prisonName}.` };
 }
 
 export function doWellnessTreatment(state, kind) {

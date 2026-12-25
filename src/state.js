@@ -23,7 +23,7 @@ import { ensureDramaFields } from "./dramaAndLaw.js";
 import { ensureEmpireWorldFields } from "./empireAndWorld.js";
 import { ensureAltCareerFields, switchCareerTrack } from "./alternateCareers.js";
 import { ensureIndianPackFields } from "./indianLifePack.js";
-import { INDIAN_ROYAL_HOUSES, ensureRoyaltyFields, initRoyalBirth } from "./indianRoyalty.js";
+import { INDIAN_ROYAL_HOUSES, ascendRoyalThrone, ensureRoyaltyFields, initRoyalBirth } from "./indianRoyalty.js";
 
 const SAVE_KEY = "crease_and_crown_save_v1";
 
@@ -732,11 +732,13 @@ export function continueAsChild(state, kidIndex) {
     state.deep.governanceRole = null;
   }
   if (state.royalty && state.royalty.isRoyal) {
-    const hObj = INDIAN_ROYAL_HOUSES.find((h) => h.id === state.royalty.houseId);
-    state.royalty.title = age >= 25 ? (hObj?.titleMale || "Maharaja") : (hObj?.heirTitle || "Yuvraj");
+    const wasAbdicated = !!state.royalty.abdicated;
+    state.royalty.isReigningMonarch = false;
+    state.royalty.abdicated = false;
     state.royalty.durbarsHosted = 0;
     state.royalty.docuseriesSold = false;
     state.royalty.royalMpRole = null;
+    ascendRoyalThrone(state, wasAbdicated ? "abdication" : "death");
   }
   if (state.v12) {
     state.v12.trophyCabinet = [];
