@@ -136,6 +136,18 @@ import {
   sponsorStadiumStand,
   tickWorldAndEmpireYear,
 } from "./empireAndWorld.js";
+import {
+  ALT_CAREER_TRACKS,
+  MOVIE_SCRIPTS,
+  auditionForFilm,
+  enrollDegree,
+  ensureAltCareerFields,
+  greenlightProducedMovie,
+  releaseMusicAlbum,
+  seekPromotion,
+  switchCareerTrack,
+  tickAlternateCareerYear,
+} from "./alternateCareers.js";
 
 let state = null;
 let activePanel = null;
@@ -280,6 +292,7 @@ function initStartScreen() {
       startAge: $("startAge").value,
       eraId: $("eraSelect")?.value || "era2026",
       customRival: $("customRival")?.value || "",
+      careerTrack: $("careerTrackSelect")?.value || "cricket",
     });
     saveGame(state);
     enterGameScreen();
@@ -312,7 +325,10 @@ function renderAll() {
   $("avatarBadge").textContent = getInitials(p.name);
   $("hudName").textContent = p.name;
   $("hudFlag").textContent = c.code;
-  $("hudSubtitle").textContent = `Age ${p.age} · ${r.name} · ${p.city}`;
+  const acHud = ensureAltCareerFields(state);
+  $("hudSubtitle").textContent = acHud.track !== "cricket"
+    ? `Age ${p.age} · ${ALT_CAREER_TRACKS[acHud.track]?.icon || "💼"} ${acHud.jobTitle || ALT_CAREER_TRACKS[acHud.track]?.name} · ${p.city}`
+    : `Age ${p.age} · ${r.name} · ${p.city}`;
   $("hudYear").textContent = state.year;
   $("hudCash").textContent = formatMoney(p.cashUsd, p.countryId);
 
@@ -549,6 +565,8 @@ function ageUp() {
   if (olyMsg) addLog(state, olyMsg, "gold", "Olympics");
   const worldLogs = tickWorldAndEmpireYear(state);
   worldLogs.forEach((wl) => addLog(state, wl, wl.includes("🚨") || wl.includes("📉") ? "bad" : "gold", "World"));
+  const altLogs = tickAlternateCareerYear(state);
+  altLogs.forEach((al) => addLog(state, al, "gold", "Career"));
   if (!state.retired && p.age >= 19 && p.form < 38 && !v12.technicalSlump && Math.random() < 0.25) {
     v12.technicalSlump = pickRandom(["Outside-Off Nicking", "Front-Foot Collapse", "Bowling Wrist Drop"]);
     addLog(state, `⚠️ Technical flaw detected: <strong>${v12.technicalSlump}</strong>. Fix it in the Career tab!`, "bad", "Technique");
@@ -1325,6 +1343,145 @@ function renderSheetPanel(panel) {
   }
 
   if (panel === "career") {
+    const ac = ensureAltCareerFields(state);
+    if (ac.track !== "cricket") {
+      const trInfo = ALT_CAREER_TRACKS[ac.track] || ALT_CAREER_TRACKS.ceo;
+      title.textContent = `${trInfo.icon} ${trInfo.name} Career`;
+      body.innerHTML = `
+        <div class="mini-stats-grid">
+          <div class="stat-box"><span>Role</span><strong>${esc(ac.jobTitle || trInfo.name)}</strong></div>
+          <div class="stat-box"><span>Salary</span><strong style="color:var(--emerald)">${formatMoney(ac.salaryUsd, p.countryId)}/yr</strong></div>
+          <div class="stat-box"><span>Degree</span><strong>${esc(ac.degree || "None")}</strong></div>
+        </div>
+        ${ac.track === "actor" ? `
+          <div class="panel-section">
+            <h3>🎬 Audition for Movies (Acting Craft: ${ac.actingSkill})</h3>
+            <div class="action-list">
+              ${MOVIE_SCRIPTS.map((sc) => `<button class="action-row" data-audition="${sc.id}" ${p.fame < sc.minFame ? "disabled" : ""}>
+                <div class="action-row-main"><strong>${sc.name}</strong><span>Pay ~${formatMoney(sc.basePayUsd, p.countryId)} + backend bonus</span></div>
+                <div class="action-row-meta">${p.fame < sc.minFame ? `Fame ${sc.minFame}+` : "Audition"}</div>
+              </button>`).join("")}
+            </div>
+            ${ac.films.length ? `<div class="trophy-grid" style="margin-top:8px">${ac.films.slice(0, 6).map((f) => `<span class="chip ${f.hit ? "chip-gold" : "chip-subtle"}">🎬 ${esc(f.title)} (${formatMoney(f.boxOfficeUsd, p.countryId)})</span>`).join("")}</div>` : ""}
+          </div>
+        ` : ""}
+        ${ac.track === "producer" ? `
+          <div class="panel-section">
+            <h3>🎥 ${esc(ac.studioName || "Film Studio")} (Val: ${formatMoney(ac.studioValUsd, p.countryId)})</h3>
+            <div class="action-list">
+              ${MOVIE_SCRIPTS.map((sc) => `<button class="action-row" data-produce="${sc.id}" ${p.cashUsd < sc.budgetUsd ? "disabled" : ""}>
+                <div class="action-row-main"><strong>Greenlight ${sc.name}</strong><span>Budget: ${formatMoney(sc.budgetUsd, p.countryId)} · High Box Office ROI</span></div>
+                <div class="action-row-meta">Produce</div>
+              </button>`).join("")}
+            </div>
+            ${ac.films.length ? `<div class="trophy-grid" style="margin-top:8px">${ac.films.slice(0, 6).map((f) => `<span class="chip ${f.hit ? "chip-gold" : "chip-subtle"}">🎥 ${esc(f.title)} (${formatMoney(f.boxOfficeUsd, p.countryId)})</span>`).join("")}</div>` : ""}
+          </div>
+        ` : ""}
+        ${ac.track === "musician" ? `
+          <div class="panel-section">
+            <h3>🎤 Recording Studio &amp; World Tours (Skill: ${ac.musicSkill})</h3>
+            <div class="action-list">
+              <button class="action-row" id="dropAlbumBtn" ${p.cashUsd < 35000 ? "disabled" : ""}>
+                <div class="action-row-main"><strong>Record &amp; Drop Studio Album</strong><span>Production cost ${formatMoney(35000, p.countryId)} · Royalties + Fame</span></div>
+                <div class="action-row-meta">Release</div>
+              </button>
+              <button class="action-row" id="worldTourBtn" ${p.cashUsd < 180000 ? "disabled" : ""}>
+                <div class="action-row-main"><strong>Launch Stadium World Tour</strong><span>Tour cost ${formatMoney(180000, p.countryId)} · Massive revenue &amp; Grammy odds</span></div>
+                <div class="action-row-meta">Tour</div>
+              </button>
+            </div>
+          </div>
+        ` : ""}
+        ${["ceo", "doctor", "lawyer", "pilot"].includes(ac.track) ? `
+          <div class="panel-section">
+            <h3>💼 Corporate &amp; Professional Ladder</h3>
+            <div class="action-list">
+              <button class="action-row" id="seekPromoBtn">
+                <div class="action-row-main"><strong>Apply for Promotion</strong><span>Current: ${esc(ac.jobTitle)} (${formatMoney(ac.salaryUsd, p.countryId)}/yr)</span></div>
+                <div class="action-row-meta">Promote</div>
+              </button>
+            </div>
+          </div>
+        ` : ""}
+        <div class="panel-section">
+          <h3>🎓 University, Degrees &amp; Skill Prep</h3>
+          <div class="action-list">
+            ${[
+              ["MBA", "Executive MBA Degree", 45000],
+              ["MD", "Medical School (MD)", 85000],
+              ["JD", "Law School (JD)", 70000],
+              ["Drama", "Royal Drama Conservatory", 30000],
+            ].map(([deg, label, cost]) => `<button class="action-row" data-degree="${deg}" data-dcost="${cost}" ${ac.degree === deg || p.cashUsd < cost ? "disabled" : ""}>
+              <div class="action-row-main"><strong>${label}</strong><span>Boosts Exec Skill &amp; career ceiling</span></div>
+              <div class="action-row-meta">${ac.degree === deg ? "Earned ✓" : formatMoney(cost, p.countryId)}</div>
+            </button>`).join("")}
+          </div>
+        </div>
+        <div class="panel-section">
+          <h3>🔄 Switch Real-World Career Path</h3>
+          <div class="action-list">
+            ${Object.values(ALT_CAREER_TRACKS).map((t) => `<button class="action-row" data-switchtrack="${t.id}" ${ac.track === t.id ? "disabled" : ""}>
+              <div class="action-row-main"><strong>${t.icon} ${t.name}</strong><span>${t.desc}</span></div>
+              <div class="action-row-meta">${ac.track === t.id ? "Current" : "Switch"}</div>
+            </button>`).join("")}
+          </div>
+        </div>
+      `;
+      body.querySelectorAll("[data-audition]").forEach((btn) => {
+        btn.onclick = () => {
+          const r2 = auditionForFilm(state, btn.dataset.audition);
+          toast(r2.msg, r2.ok ? "gold" : "bad");
+          addLog(state, r2.msg, r2.ok ? "gold" : "neutral", "Cinema");
+          saveGame(state); renderAll();
+        };
+      });
+      body.querySelectorAll("[data-produce]").forEach((btn) => {
+        btn.onclick = () => {
+          const r2 = greenlightProducedMovie(state, btn.dataset.produce);
+          toast(r2.msg, r2.ok ? "gold" : "bad");
+          addLog(state, r2.msg, r2.ok ? "gold" : "bad", "Studio");
+          saveGame(state); renderAll();
+        };
+      });
+      const dab = $("dropAlbumBtn");
+      if (dab) dab.onclick = () => {
+        const r2 = releaseMusicAlbum(state, false);
+        toast(r2.msg, r2.ok ? "gold" : "bad");
+        if (r2.ok) addLog(state, r2.msg, "gold", "Music");
+        saveGame(state); renderAll();
+      };
+      const wtb = $("worldTourBtn");
+      if (wtb) wtb.onclick = () => {
+        const r2 = releaseMusicAlbum(state, true);
+        toast(r2.msg, r2.ok ? "gold" : "bad");
+        if (r2.ok) addLog(state, r2.msg, "gold", "Tour");
+        saveGame(state); renderAll();
+      };
+      const spb = $("seekPromoBtn");
+      if (spb) spb.onclick = () => {
+        const r2 = seekPromotion(state);
+        toast(r2.msg, r2.ok ? "good" : "bad");
+        if (r2.ok) addLog(state, r2.msg, "good", "Promotion");
+        saveGame(state); renderAll();
+      };
+      body.querySelectorAll("[data-degree]").forEach((btn) => {
+        btn.onclick = () => {
+          const r2 = enrollDegree(state, btn.dataset.degree, Number(btn.dataset.dcost));
+          toast(r2.msg, r2.ok ? "good" : "bad");
+          if (r2.ok) addLog(state, r2.msg, "good", "Education");
+          saveGame(state); renderAll();
+        };
+      });
+      body.querySelectorAll("[data-switchtrack]").forEach((btn) => {
+        btn.onclick = () => {
+          const r2 = switchCareerTrack(state, btn.dataset.switchtrack);
+          toast(r2.msg, r2.ok ? "gold" : "bad");
+          if (r2.ok) addLog(state, `🔄 ${r2.msg}`, "gold", "Career");
+          saveGame(state); renderAll();
+        };
+      });
+      return;
+    }
     title.textContent = state.retired ? "Post-Career & Legacy" : "Cricket Career & Training";
     const s = p.skills;
     const skillRows = [
@@ -1606,6 +1763,15 @@ function renderSheetPanel(panel) {
           </button>` : ""}
         </div>
       </div>
+      ${p.age >= 18 ? `<div class="panel-section">
+        <h3>🔄 Switch to BitLife Alternate Career</h3>
+        <div class="action-list">
+          ${Object.values(ALT_CAREER_TRACKS).filter((t) => t.id !== "cricket").map((t) => `<button class="action-row" data-pivottrack="${t.id}">
+            <div class="action-row-main"><strong>${t.icon} ${t.name}</strong><span>${t.desc}</span></div>
+            <div class="action-row-meta">Switch →</div>
+          </button>`).join("")}
+        </div>
+      </div>` : ""}
     `;
 
     body.querySelectorAll("[data-train]").forEach((btn) => {
@@ -1790,6 +1956,14 @@ function renderSheetPanel(panel) {
         const r = hireAgentTier(state, btn.dataset.agent);
         toast(r.msg, r.ok ? "good" : "bad");
         if (r.ok) addLog(state, `💼 ${r.msg}`, "neutral", "Agent");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-pivottrack]").forEach((btn) => {
+      btn.onclick = () => {
+        const r2 = switchCareerTrack(state, btn.dataset.pivottrack);
+        toast(r2.msg, r2.ok ? "gold" : "bad");
+        if (r2.ok) addLog(state, `🔄 ${r2.msg}`, "gold", "Career");
         saveGame(state); renderAll();
       };
     });

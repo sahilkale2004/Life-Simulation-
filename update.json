@@ -1,8 +1,8 @@
 {
   "app": "Crease & Crown",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "build": "2026.12.25",
-  "storageBytes": 365000,
+  "storageBytes": 395000,
   "gameUrl": "https://sahilkale2004.github.io/Life-Simulation-/index.html",
   "files": [
     "index.html",
@@ -29,9 +29,11 @@
     "src/cricketDepth.js",
     "src/marketsAndSociety.js",
     "src/dramaAndLaw.js",
-    "src/empireAndWorld.js"
+    "src/empireAndWorld.js",
+    "src/alternateCareers.js"
   ],
   "changelog": [
+    "v1.3.0: BitLife-style Alternate Careers — Movie Actor, Film Producer, Corporate CEO, Musician, Surgeon, Lawyer & Pilot.",
     "v1.2.0: Interactive 6-Ball Clutch Over, Tour Pitch Conditions, Bat Craft & Technical Slumps.",
     "v1.2.0: Live Press Conferences, Tell-All Memoir, Biopic, Bookies/ACSU, Lawsuits, Commentary & Politics.",
     "v1.2.0: Private Banking, Family Office ($100M+), VC Startups, Sister Franchises, Luxury Hobbies, State Honors, Era Modes & AI Rivals.",
