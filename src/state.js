@@ -231,7 +231,7 @@ export function createNewGame({ name, countryId, city, role, batHand, bowlStyle,
   ensureEmpireWorldFields(state);
   ensureAltCareerFields(state);
   if (careerTrack && careerTrack !== "cricket") {
-    switchCareerTrack(state, careerTrack);
+    if (age >= 18) switchCareerTrack(state, careerTrack, true);
   }
   state.v12.eraId = chosenEra.id;
   if (customRival && customRival.trim()) {
@@ -377,8 +377,8 @@ export function getAnnualIncomeBreakdown(state) {
   const commSalary = state.v12?.commentary?.salaryUsd || 0;
   const polSalary = state.v12?.politics?.salaryUsd || 0;
   const altIncome = (state.altCareer?.track && state.altCareer.track !== "cricket")
-    ? ((state.altCareer.salaryUsd || 0) + (state.altCareer.royaltiesUsd || 0))
-    : 0;
+    ? ((state.altCareer.salaryUsd || 0) + (state.altCareer.royaltiesUsd || 0) + (state.altCareer.pensionUsd || 0))
+    : ((state.altCareer?.teenJob ? (state.altCareer.salaryUsd || 0) : 0));
   const postCareer = (state.retired && state.postCareer ? state.postCareer.salaryUsd : 0) + govSalary + commSalary + polSalary + altIncome;
   const gross = domestic + franchise + central + sponsors + assets + socialIncome + Math.max(0, empireProfit) + spouseIncome + postCareer;
   const empireLoss = empireProfit < 0 ? Math.abs(empireProfit) : 0;

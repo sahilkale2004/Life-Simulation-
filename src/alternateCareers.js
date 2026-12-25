@@ -1,16 +1,37 @@
-// BitLife-style hyper-realistic alternate careers: Movie Actor, Film Producer, CEO/Tech, Musician, Doctor, Lawyer, Pilot
+// BitLife-style age-gated real-world careers: 13 tracks, teen jobs, degrees with student loans, layoffs & pensions
 import { clamp, formatMoney, pickRandom, randInt } from "./data.js";
 
 export const ALT_CAREER_TRACKS = {
-  cricket: { id: "cricket", name: "Pro Cricketer", icon: "🏏", desc: "Gully to World Cup & IPL Dynasty" },
-  actor: { id: "actor", name: "Movie Actor", icon: "🎬", desc: "Auditions, Bollywood/Hollywood Blockbusters & Oscars" },
-  producer: { id: "producer", name: "Film Producer", icon: "🎥", desc: "Greenlight Films, Box Office ROI & Studio Empire" },
-  ceo: { id: "ceo", name: "Corporate CEO / Tech", icon: "💼", desc: "Climb the Corporate Ladder or Build a Unicorn" },
-  musician: { id: "musician", name: "Music Superstar", icon: "🎤", desc: "Drop Albums, Chart #1 Singles & Stadium Tours" },
-  doctor: { id: "doctor", name: "Surgeon / Doctor", icon: "🩺", desc: "Med School, Residency, High-Stakes Surgeries" },
-  lawyer: { id: "lawyer", name: "Corporate Lawyer", icon: "⚖️", desc: "Law School, High-Profile Trials & Law Firm Partner" },
-  pilot: { id: "pilot", name: "Commercial Pilot", icon: "✈️", desc: "Aviation Academy, Captaincy & International Routes" },
+  cricket: { id: "cricket", name: "Pro Cricketer", icon: "🏏", minAge: 5, reqDegree: null, desc: "Gully to World Cup & IPL Dynasty" },
+  actor: { id: "actor", name: "Movie Actor", icon: "🎬", minAge: 16, reqDegree: null, desc: "Auditions, Bollywood/Hollywood Blockbusters & Oscars" },
+  producer: { id: "producer", name: "Film Producer", icon: "🎥", minAge: 20, reqDegree: null, desc: "Greenlight Films, Box Office ROI & Studio Empire" },
+  ceo: { id: "ceo", name: "Corporate CEO / Tech", icon: "💼", minAge: 18, reqDegree: null, desc: "Climb the Corporate Ladder or Build a Unicorn" },
+  musician: { id: "musician", name: "Music Superstar", icon: "🎤", minAge: 15, reqDegree: null, desc: "Drop Albums, Chart #1 Singles & Stadium Tours" },
+  doctor: { id: "doctor", name: "Surgeon / Doctor", icon: "🩺", minAge: 21, reqDegree: "MD", desc: "Med School (MD), Residency & High-Stakes Surgeries" },
+  lawyer: { id: "lawyer", name: "Corporate Lawyer", icon: "⚖️", minAge: 20, reqDegree: "JD", desc: "Law School (JD), High-Profile Trials & Law Firm Partner" },
+  pilot: { id: "pilot", name: "Commercial Pilot", icon: "✈️", minAge: 19, reqDegree: "Aviation", desc: "Aviation License, Captaincy & International Routes" },
+  scientist: { id: "scientist", name: "AI / Biotech Scientist", icon: "🔬", minAge: 21, reqDegree: "PhD", desc: "Research Labs, Breakthrough Patents & Nobel Prize" },
+  architect: { id: "architect", name: "Real Estate & Architect", icon: "🏗️", minAge: 19, reqDegree: null, desc: "Design Towers, Commercial Malls & Skyline Mogul" },
+  chef: { id: "chef", name: "Celebrity Chef", icon: "👨‍🍳", minAge: 18, reqDegree: null, desc: "Line Cook to Michelin 3-Star Restaurant Empire" },
+  military: { id: "military", name: "Military Officer", icon: "🎖️", minAge: 18, reqDegree: null, desc: "Academy Cadet to Four-Star General & Defense Pension" },
+  creator: { id: "creator", name: "Tech / Media Creator", icon: "📱", minAge: 16, reqDegree: null, desc: "Viral Podcasts, YouTube Empire & Brand Sponsorships" },
 };
+
+export const TEEN_PART_TIME_JOBS = [
+  { id: "barista", name: "Cafe Barista", payUsd: 6500 },
+  { id: "tutor", name: "Math & Science Tutor", payUsd: 8200 },
+  { id: "coder", name: "Freelance Junior Coder", payUsd: 12000 },
+  { id: "delivery", name: "Weekend Courier Rider", payUsd: 5800 },
+];
+
+export const DEGREES_CATALOG = [
+  { id: "MBA", name: "Executive MBA", costUsd: 45000, minAge: 18 },
+  { id: "MD", name: "Medical School (MD)", costUsd: 85000, minAge: 18 },
+  { id: "JD", name: "Law School (JD)", costUsd: 70000, minAge: 18 },
+  { id: "PhD", name: "AI / Biotech PhD", costUsd: 55000, minAge: 18 },
+  { id: "Aviation", name: "Commercial Pilot License", costUsd: 65000, minAge: 18 },
+  { id: "Drama", name: "Royal Drama Conservatory", costUsd: 30000, minAge: 16 },
+];
 
 export const JOB_LADDERS = {
   ceo: [
@@ -38,6 +59,36 @@ export const JOB_LADDERS = {
     { title: "International Captain (B787)", salaryUsd: 265000, minRep: 55 },
     { title: "Chief Fleet Captain", salaryUsd: 420000, minRep: 72 },
   ],
+  scientist: [
+    { title: "Lab Research Fellow", salaryUsd: 68000, minRep: 0 },
+    { title: "Senior AI / Biotech Lead", salaryUsd: 185000, minRep: 40 },
+    { title: "Principal Lab Director", salaryUsd: 430000, minRep: 62 },
+    { title: "Nobel-Laureate Chief Scientist", salaryUsd: 980000, minRep: 82 },
+  ],
+  architect: [
+    { title: "Junior Site Architect", salaryUsd: 54000, minRep: 0 },
+    { title: "Lead Urban Designer", salaryUsd: 145000, minRep: 35 },
+    { title: "Skyline Project Director", salaryUsd: 390000, minRep: 58 },
+    { title: "Real Estate Development Mogul", salaryUsd: 1400000, minRep: 78 },
+  ],
+  chef: [
+    { title: "Line Cook", salaryUsd: 38000, minRep: 0 },
+    { title: "Sous Chef", salaryUsd: 74000, minRep: 30 },
+    { title: "Executive Head Chef", salaryUsd: 195000, minRep: 52 },
+    { title: "Michelin 3-Star Celebrity Chef", salaryUsd: 750000, minRep: 74 },
+  ],
+  military: [
+    { title: "Military Academy Cadet", salaryUsd: 42000, minRep: 0 },
+    { title: "Field Captain", salaryUsd: 88000, minRep: 34 },
+    { title: "Special Forces Major", salaryUsd: 165000, minRep: 54 },
+    { title: "Four-Star General", salaryUsd: 340000, minRep: 78 },
+  ],
+  creator: [
+    { title: "Micro-Podcaster / Streamer", salaryUsd: 32000, minRep: 0 },
+    { title: "Viral Video Creator", salaryUsd: 160000, minRep: 32 },
+    { title: "Flagship Podcast Host", salaryUsd: 520000, minRep: 55 },
+    { title: "Digital Media Network Founder", salaryUsd: 1850000, minRep: 76 },
+  ],
 };
 
 export const MOVIE_SCRIPTS = [
@@ -55,31 +106,51 @@ export const FILM_TITLES = [
 export function ensureAltCareerFields(state) {
   if (!state.altCareer) {
     state.altCareer = {
-      track: "cricket", // cricket | actor | producer | ceo | musician | doctor | lawyer | pilot
+      track: "cricket",
       jobTitle: null,
       ladderIdx: 0,
       salaryUsd: 0,
       royaltiesUsd: 0,
-      degree: null, // null | "MBA" | "MD" | "JD" | "Drama" | "Aviation"
+      pensionUsd: 0,
+      degree: null,
+      degrees: [],
+      teenJob: null,
       actingSkill: 35,
       musicSkill: 35,
       execSkill: 35,
-      films: [], // { title, role, budgetUsd, boxOfficeUsd, hit }
-      albums: [], // { title, salesUnits, platinum }
-      awards: [], // Oscars, Filmfare, Grammys
+      films: [],
+      albums: [],
+      awards: [],
       studioName: null,
       studioValUsd: 0,
       boxOfficeTotalUsd: 0,
-      performance: 65,
+      performance: 68,
+      careerChosenAt18: false,
     };
+  }
+  if (!Array.isArray(state.altCareer.degrees)) {
+    state.altCareer.degrees = state.altCareer.degree ? [state.altCareer.degree] : [];
   }
   return state.altCareer;
 }
 
-export function switchCareerTrack(state, trackId) {
+export function canEnterCareerTrack(state, trackId) {
+  const tr = ALT_CAREER_TRACKS[trackId];
   const ac = ensureAltCareerFields(state);
-  if (!ALT_CAREER_TRACKS[trackId]) return { ok: false, msg: "Unknown career track." };
+  if (!tr) return { ok: false, reason: "Unknown career." };
+  if (state.player.age < tr.minAge) return { ok: false, reason: `Minimum age ${tr.minAge}+ required.` };
+  if (tr.reqDegree && !ac.degrees.includes(tr.reqDegree) && ac.degree !== tr.reqDegree) {
+    return { ok: false, reason: `Requires ${tr.reqDegree} degree first.` };
+  }
+  return { ok: true, reason: "" };
+}
+
+export function switchCareerTrack(state, trackId, bypassChecks = false) {
+  const ac = ensureAltCareerFields(state);
+  const check = canEnterCareerTrack(state, trackId);
+  if (!bypassChecks && !check.ok) return { ok: false, msg: check.reason };
   ac.track = trackId;
+  ac.teenJob = null;
   if (trackId === "cricket") {
     ac.salaryUsd = 0;
     ac.jobTitle = null;
@@ -103,18 +174,65 @@ export function switchCareerTrack(state, trackId) {
     ac.jobTitle = JOB_LADDERS[trackId][0].title;
     ac.salaryUsd = JOB_LADDERS[trackId][0].salaryUsd;
   }
-  return { ok: true, msg: `Pivoted career path to ${ALT_CAREER_TRACKS[trackId].name} (${ac.jobTitle})!` };
+  return { ok: true, msg: `Started real-life career: ${ALT_CAREER_TRACKS[trackId].name} (${ac.jobTitle})!` };
 }
 
-export function enrollDegree(state, degreeName, costUsd) {
+export function takeTeenJob(state, jobId) {
   const ac = ensureAltCareerFields(state);
-  if (ac.degree === degreeName) return { ok: false, msg: `Already hold ${degreeName}.` };
-  if (state.player.cashUsd < costUsd) return { ok: false, msg: `Tuition costs ${formatMoney(costUsd, state.player.countryId)}.` };
-  state.player.cashUsd -= costUsd;
+  if (state.player.age < 14 || state.player.age >= 18) return { ok: false, msg: "Part-time teen jobs are for ages 14–17." };
+  const job = TEEN_PART_TIME_JOBS.find((j) => j.id === jobId);
+  if (!job) return { ok: false, msg: "Job unavailable." };
+  ac.teenJob = job.name;
+  ac.salaryUsd = job.payUsd;
+  return { ok: true, msg: `Hired as part-time ${job.name} (${formatMoney(job.payUsd, state.player.countryId)}/yr)!` };
+}
+
+export function enrollDegree(state, degreeName, costUsd, useStudentLoan = false) {
+  const ac = ensureAltCareerFields(state);
+  if (state.player.age < 16) return { ok: false, msg: "Must be 16+ to enroll in college/conservatory." };
+  if (ac.degrees.includes(degreeName)) return { ok: false, msg: `Already hold ${degreeName}.` };
+  if (!useStudentLoan && state.player.cashUsd < costUsd) {
+    return { ok: false, msg: `Tuition costs ${formatMoney(costUsd, state.player.countryId)} (or take a Student Loan!).` };
+  }
+  if (useStudentLoan) {
+    state.liabilities.push({
+      uid: `stu_loan_${degreeName}_${state.year}`,
+      name: `Student Loan (${degreeName})`,
+      type: "Education Loan",
+      balanceUsd: costUsd,
+      rate: 0.055,
+      annualPaymentUsd: Math.round(costUsd * 0.14),
+      linkedAssetUid: null,
+    });
+  } else {
+    state.player.cashUsd -= costUsd;
+  }
   ac.degree = degreeName;
+  ac.degrees.push(degreeName);
   ac.execSkill = clamp(ac.execSkill + 15);
   state.player.discipline = clamp(state.player.discipline + 6);
-  return { ok: true, msg: `🎓 Graduated with ${degreeName}! Career ceiling & promotion odds boosted.` };
+  return {
+    ok: true,
+    msg: `🎓 Graduated with ${degreeName}${useStudentLoan ? " (via Student Loan)" : ""}! Unlocked specialized careers.`,
+  };
+}
+
+export function workOvertimeAction(state) {
+  const ac = ensureAltCareerFields(state);
+  ac.performance = clamp(ac.performance + 12);
+  ac.execSkill = clamp(ac.execSkill + 4);
+  state.player.health = clamp(state.player.health - 4);
+  state.player.happiness = clamp(state.player.happiness - 3);
+  return { ok: true, msg: `💪 Worked overtime! Job Performance: ${ac.performance}%, Exec Skill +4 (Health -4).` };
+}
+
+export function retireWithPension(state) {
+  const ac = ensureAltCareerFields(state);
+  if (state.player.age < 55) return { ok: false, msg: "Pension retirement unlocks at age 55+." };
+  ac.pensionUsd = Math.round((ac.salaryUsd || 60000) * 0.45);
+  ac.salaryUsd = 0;
+  ac.jobTitle = `Retired ${ac.jobTitle || "Professional"}`;
+  return { ok: true, msg: `🏖️ Retired with a lifetime pension of ${formatMoney(ac.pensionUsd, state.player.countryId)}/yr!` };
 }
 
 export function auditionForFilm(state, scriptId) {
@@ -208,7 +326,7 @@ export function seekPromotion(state) {
   if (ac.ladderIdx >= ladder.length - 1) return { ok: false, msg: `Already at top rank: ${ac.jobTitle}!` };
   const next = ladder[ac.ladderIdx + 1];
   if (state.player.reputation < next.minRep && ac.execSkill < next.minRep) {
-    return { ok: false, msg: `Need ${next.minRep}+ Reputation or Skill for ${next.title}.` };
+    return { ok: false, msg: `Need ${next.minRep}+ Reputation or Exec Skill for ${next.title}.` };
   }
   ac.ladderIdx += 1;
   ac.jobTitle = next.title;
@@ -221,13 +339,23 @@ export function tickAlternateCareerYear(state) {
   const ac = ensureAltCareerFields(state);
   if (ac.track === "cricket" || state.player.age < 18) return [];
   const logs = [];
-  ac.performance = clamp(ac.performance + randInt(-6, 7), 20, 100);
+  ac.performance = clamp(ac.performance + randInt(-6, 6), 15, 100);
 
   if (ac.track === "actor" || ac.track === "musician") {
     ac.royaltiesUsd = Math.round((ac.films.length * 42000 + ac.albums.length * 55000) * (0.7 + Math.random() * 0.6));
     if (ac.royaltiesUsd > 0) {
       logs.push(`💿 Streaming & syndication royalties paid <strong>${formatMoney(ac.royaltiesUsd, state.player.countryId)}</strong>.`);
     }
+  }
+
+  // Corporate layoffs / firing risk on low performance
+  if (JOB_LADDERS[ac.track] && ac.salaryUsd > 0 && ac.performance < 26 && Math.random() < 0.35) {
+    const sev = Math.round(ac.salaryUsd * 0.25);
+    state.player.cashUsd += sev;
+    ac.salaryUsd = Math.round(ac.salaryUsd * 0.5);
+    ac.ladderIdx = Math.max(0, ac.ladderIdx - 1);
+    ac.jobTitle = JOB_LADDERS[ac.track][ac.ladderIdx].title;
+    logs.push(`📉 Laid off during restructuring! Received <strong>${formatMoney(sev, state.player.countryId)}</strong> severance and stepped down to ${ac.jobTitle}.`);
   }
 
   // Random hyper-realistic career event
@@ -249,6 +377,14 @@ export function tickAlternateCareerYear(state) {
       const stockGrant = randInt(80000, 320000);
       state.player.cashUsd += stockGrant;
       logs.push(`💼 Quarterly RSU stock options vested for <strong>+${formatMoney(stockGrant, state.player.countryId)}</strong>!`);
+    } else if (ac.track === "scientist") {
+      const grant = 180000;
+      state.player.cashUsd += grant;
+      state.player.fame = clamp(state.player.fame + 5);
+      logs.push(`🔬 Breakthrough patent published! Research grant awarded <strong>+${formatMoney(grant, state.player.countryId)}</strong>.`);
+    } else if (ac.track === "chef") {
+      state.player.fame = clamp(state.player.fame + 6);
+      logs.push(`👨‍🍳 Food critics awarded your flagship kitchen another Michelin Star!`);
     }
   }
   return logs;

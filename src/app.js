@@ -138,15 +138,21 @@ import {
 } from "./empireAndWorld.js";
 import {
   ALT_CAREER_TRACKS,
+  DEGREES_CATALOG,
   MOVIE_SCRIPTS,
+  TEEN_PART_TIME_JOBS,
   auditionForFilm,
+  canEnterCareerTrack,
   enrollDegree,
   ensureAltCareerFields,
   greenlightProducedMovie,
   releaseMusicAlbum,
+  retireWithPension,
   seekPromotion,
   switchCareerTrack,
+  takeTeenJob,
   tickAlternateCareerYear,
+  workOvertimeAction,
 } from "./alternateCareers.js";
 
 let state = null;
@@ -567,6 +573,25 @@ function ageUp() {
   worldLogs.forEach((wl) => addLog(state, wl, wl.includes("🚨") || wl.includes("📉") ? "bad" : "gold", "World"));
   const altLogs = tickAlternateCareerYear(state);
   altLogs.forEach((al) => addLog(state, al, "gold", "Career"));
+
+  // BitLife-style Age 18 Graduation: Choose Your Real-Life Career Path!
+  if (p.age === 18 && !ensureAltCareerFields(state).careerChosenAt18) {
+    state.altCareer.careerChosenAt18 = true;
+    queueModal({
+      type: "event",
+      data: {
+        tag: "Age 18 Graduation",
+        title: "High School Graduated — Choose Your Life Path!",
+        body: "You're officially 18! Do you want to chase a Pro Cricket career, audition in Cinema, climb the Corporate/Startup ladder, or study for Doctor/Lawyer/Pilot?",
+        choices: [
+          { label: "🏏 Pro Cricketer", sub: "Domestic & IPL / International path", apply: (st) => { switchCareerTrack(st, "cricket", true); } },
+          { label: "🎬 Movie Actor", sub: "Start auditioning for films", apply: (st) => { switchCareerTrack(st, "actor", true); } },
+          { label: "💼 Corporate CEO / Business", sub: "Start as Junior Analyst ($58K/yr)", apply: (st) => { switchCareerTrack(st, "ceo", true); } },
+          { label: "🎓 Enroll in Med / Law / Pilot / PhD", sub: "Open Career tab to take degree & unlock elite jobs", apply: (st) => { addLog(st, "🎓 Graduated high school! Visit Career tab to pick your university degree.", "good", "Education"); } },
+        ],
+      },
+    });
+  }
   if (!state.retired && p.age >= 19 && p.form < 38 && !v12.technicalSlump && Math.random() < 0.25) {
     v12.technicalSlump = pickRandom(["Outside-Off Nicking", "Front-Foot Collapse", "Bowling Wrist Drop"]);
     addLog(state, `⚠️ Technical flaw detected: <strong>${v12.technicalSlump}</strong>. Fix it in the Career tab!`, "bad", "Technique");
@@ -1392,38 +1417,54 @@ function renderSheetPanel(panel) {
             </div>
           </div>
         ` : ""}
-        ${["ceo", "doctor", "lawyer", "pilot"].includes(ac.track) ? `
+        ${["ceo", "doctor", "lawyer", "pilot", "scientist", "architect", "chef", "military", "creator"].includes(ac.track) ? `
           <div class="panel-section">
-            <h3>💼 Corporate &amp; Professional Ladder</h3>
+            <h3>💼 Professional Ladder &amp; Performance (${ac.performance}%)</h3>
             <div class="action-list">
               <button class="action-row" id="seekPromoBtn">
                 <div class="action-row-main"><strong>Apply for Promotion</strong><span>Current: ${esc(ac.jobTitle)} (${formatMoney(ac.salaryUsd, p.countryId)}/yr)</span></div>
                 <div class="action-row-meta">Promote</div>
               </button>
+              <button class="action-row" id="overtimeBtn" ${state.flags.usedActionsThisYear.overtime ? "disabled" : ""}>
+                <div class="action-row-main"><strong>Work Overtime</strong><span>Boost Performance +12% &amp; Exec Skill +4 (Health -4)</span></div>
+                <div class="action-row-meta">${state.flags.usedActionsThisYear.overtime ? "Done" : "Hustle"}</div>
+              </button>
+              ${p.age >= 55 && !ac.pensionUsd ? `<button class="action-row" id="pensionRetireBtn">
+                <div class="action-row-main"><strong>Retire with Lifetime Pension</strong><span>Receive 45% of salary every year for life</span></div>
+                <div class="action-row-meta">Retire</div>
+              </button>` : ""}
             </div>
           </div>
         ` : ""}
         <div class="panel-section">
-          <h3>🎓 University, Degrees &amp; Skill Prep</h3>
+          <h3>🎓 University, Degrees &amp; Student Loans</h3>
           <div class="action-list">
-            ${[
-              ["MBA", "Executive MBA Degree", 45000],
-              ["MD", "Medical School (MD)", 85000],
-              ["JD", "Law School (JD)", 70000],
-              ["Drama", "Royal Drama Conservatory", 30000],
-            ].map(([deg, label, cost]) => `<button class="action-row" data-degree="${deg}" data-dcost="${cost}" ${ac.degree === deg || p.cashUsd < cost ? "disabled" : ""}>
-              <div class="action-row-main"><strong>${label}</strong><span>Boosts Exec Skill &amp; career ceiling</span></div>
-              <div class="action-row-meta">${ac.degree === deg ? "Earned ✓" : formatMoney(cost, p.countryId)}</div>
-            </button>`).join("")}
+            ${DEGREES_CATALOG.map((d) => {
+              const owned = ac.degrees.includes(d.id);
+              const canCash = p.cashUsd >= d.costUsd;
+              return `<div class="action-row" style="cursor:default;flex-wrap:wrap">
+                <div class="action-row-main" style="flex:1;min-width:155px">
+                  <strong>${d.name}</strong>
+                  <span>${owned ? "Graduated ✓" : `Tuition: ${formatMoney(d.costUsd, p.countryId)} (Min age ${d.minAge})`}</span>
+                </div>
+                ${owned ? `<span class="chip chip-emerald">Earned</span>` : `<div style="display:flex;gap:5px">
+                  <button class="btn btn-sm btn-emerald" data-degree="${d.id}" data-dcost="${d.costUsd}" data-loan="0" ${!canCash || p.age < d.minAge ? "disabled" : ""}>Pay Cash</button>
+                  <button class="btn btn-sm btn-gold" data-degree="${d.id}" data-dcost="${d.costUsd}" data-loan="1" ${p.age < d.minAge ? "disabled" : ""}>Student Loan</button>
+                </div>`}
+              </div>`;
+            }).join("")}
           </div>
         </div>
         <div class="panel-section">
-          <h3>🔄 Switch Real-World Career Path</h3>
+          <h3>🔄 Switch Real-World Career (Age &amp; Degree Gated)</h3>
           <div class="action-list">
-            ${Object.values(ALT_CAREER_TRACKS).map((t) => `<button class="action-row" data-switchtrack="${t.id}" ${ac.track === t.id ? "disabled" : ""}>
-              <div class="action-row-main"><strong>${t.icon} ${t.name}</strong><span>${t.desc}</span></div>
-              <div class="action-row-meta">${ac.track === t.id ? "Current" : "Switch"}</div>
-            </button>`).join("")}
+            ${Object.values(ALT_CAREER_TRACKS).map((t) => {
+              const chk = canEnterCareerTrack(state, t.id);
+              return `<button class="action-row" data-switchtrack="${t.id}" ${ac.track === t.id || !chk.ok ? "disabled" : ""}>
+                <div class="action-row-main"><strong>${t.icon} ${t.name}</strong><span>${chk.ok ? t.desc : `🔒 ${chk.reason}`}</span></div>
+                <div class="action-row-meta">${ac.track === t.id ? "Current" : chk.ok ? "Switch" : "Locked"}</div>
+              </button>`;
+            }).join("")}
           </div>
         </div>
       `;
@@ -1464,9 +1505,23 @@ function renderSheetPanel(panel) {
         if (r2.ok) addLog(state, r2.msg, "good", "Promotion");
         saveGame(state); renderAll();
       };
+      const otb = $("overtimeBtn");
+      if (otb) otb.onclick = () => {
+        if (!useActionOnce("overtime")) return;
+        const r2 = workOvertimeAction(state);
+        toast(r2.msg, "good");
+        saveGame(state); renderAll();
+      };
+      const prb = $("pensionRetireBtn");
+      if (prb) prb.onclick = () => {
+        const r2 = retireWithPension(state);
+        toast(r2.msg, r2.ok ? "gold" : "bad");
+        if (r2.ok) addLog(state, r2.msg, "gold", "Pension");
+        saveGame(state); renderAll();
+      };
       body.querySelectorAll("[data-degree]").forEach((btn) => {
         btn.onclick = () => {
-          const r2 = enrollDegree(state, btn.dataset.degree, Number(btn.dataset.dcost));
+          const r2 = enrollDegree(state, btn.dataset.degree, Number(btn.dataset.dcost), btn.dataset.loan === "1");
           toast(r2.msg, r2.ok ? "good" : "bad");
           if (r2.ok) addLog(state, r2.msg, "good", "Education");
           saveGame(state); renderAll();
@@ -1763,13 +1818,25 @@ function renderSheetPanel(panel) {
           </button>` : ""}
         </div>
       </div>
-      ${p.age >= 18 ? `<div class="panel-section">
-        <h3>🔄 Switch to BitLife Alternate Career</h3>
+      ${p.age >= 14 && p.age < 18 ? `<div class="panel-section">
+        <h3>☕ Teen Part-Time Jobs (Age 14–17)</h3>
         <div class="action-list">
-          ${Object.values(ALT_CAREER_TRACKS).filter((t) => t.id !== "cricket").map((t) => `<button class="action-row" data-pivottrack="${t.id}">
-            <div class="action-row-main"><strong>${t.icon} ${t.name}</strong><span>${t.desc}</span></div>
-            <div class="action-row-meta">Switch →</div>
+          ${TEEN_PART_TIME_JOBS.map((tj) => `<button class="action-row" data-teenjob="${tj.id}" ${ensureAltCareerFields(state).teenJob === tj.name ? "disabled" : ""}>
+            <div class="action-row-main"><strong>${tj.name}</strong><span>Part-time pocket money while in school</span></div>
+            <div class="action-row-meta">${ensureAltCareerFields(state).teenJob === tj.name ? "Active" : formatMoney(tj.payUsd, p.countryId) + "/yr"}</div>
           </button>`).join("")}
+        </div>
+      </div>` : ""}
+      ${p.age >= 18 ? `<div class="panel-section">
+        <h3>🔄 Switch to BitLife Alternate Career (Age &amp; Degree Gated)</h3>
+        <div class="action-list">
+          ${Object.values(ALT_CAREER_TRACKS).filter((t) => t.id !== "cricket").map((t) => {
+            const chk = canEnterCareerTrack(state, t.id);
+            return `<button class="action-row" data-pivottrack="${t.id}" ${!chk.ok ? "disabled" : ""}>
+              <div class="action-row-main"><strong>${t.icon} ${t.name}</strong><span>${chk.ok ? t.desc : `🔒 ${chk.reason}`}</span></div>
+              <div class="action-row-meta">${chk.ok ? "Switch →" : "Locked"}</div>
+            </button>`;
+          }).join("")}
         </div>
       </div>` : ""}
     `;
@@ -1956,6 +2023,14 @@ function renderSheetPanel(panel) {
         const r = hireAgentTier(state, btn.dataset.agent);
         toast(r.msg, r.ok ? "good" : "bad");
         if (r.ok) addLog(state, `💼 ${r.msg}`, "neutral", "Agent");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-teenjob]").forEach((btn) => {
+      btn.onclick = () => {
+        const r2 = takeTeenJob(state, btn.dataset.teenjob);
+        toast(r2.msg, r2.ok ? "good" : "bad");
+        if (r2.ok) addLog(state, `☕ ${r2.msg}`, "good", "Teen Job");
         saveGame(state); renderAll();
       };
     });

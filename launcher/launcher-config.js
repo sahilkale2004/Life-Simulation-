@@ -3,8 +3,8 @@
 window.LAUNCHER_CONFIG = {
   appName: "Crease & Crown",
   // Fallback installed version shown before status.json or remote check finishes.
-  build: "1.3.0",
-  storageBytes: 395000,
+  build: "1.4.0",
+  storageBytes: 420000,
   // Optional native endpoint served by Android MainActivity: { version, local }
   // Falls back gracefully to localStorage version when running in browser/PWA.
   statusUrl: "status.json",
