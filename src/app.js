@@ -175,9 +175,13 @@ import {
   buyRoyalTreasure,
   convertPalaceHotel,
   ensureRoyaltyFields,
+  hostRoyalAnnadanam,
   hostRoyalDurbar,
   launchRoyalPoloCup,
   marryIntoRoyalty,
+  openRoyalMuseum,
+  runRoyalPolitics,
+  signRoyalDocuseries,
   tickRoyaltyYear,
 } from "./indianRoyalty.js";
 
@@ -1317,6 +1321,22 @@ function renderSheetPanel(panel) {
             <div class="action-row-main"><strong>Host Royal Polo &amp; Maharaja Cricket Cup</strong><span>Prestige +7% · Fame +6 · Rep +5</span></div>
             <div class="action-row-meta">${state.flags.usedActionsThisYear.polo ? "Hosted" : formatMoney(280000, p.countryId)}</div>
           </button>
+          <button class="action-row" id="royalMuseumBtn" ${ry.museumOpen ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Open Royal Museum &amp; Vintage Car Concours</strong><span>Adds +${formatMoney(780000, p.countryId)}/yr ticket revenue</span></div>
+            <div class="action-row-meta">${ry.museumOpen ? "Open ✓" : formatMoney(900000, p.countryId)}</div>
+          </button>
+          <button class="action-row" id="royalDocuBtn" ${ry.docuseriesSold ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Netflix "Fabulous Lives of Indian Royals"</strong><span>Streaming docuseries payout + Fame +12</span></div>
+            <div class="action-row-meta">${ry.docuseriesSold ? "Released ✓" : "+" + formatMoney(1600000, p.countryId)}</div>
+          </button>
+          <button class="action-row" id="royalPolBtn" ${p.age < 25 || ry.royalMpRole === "Chief Minister / Cabinet Minister" ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Contest Elections as Royal Scion</strong><span>${ry.royalMpRole ? `Current: ${esc(ry.royalMpRole)}` : "Run for MP / Chief Minister (78% dynasty wave)"}</span></div>
+            <div class="action-row-meta">${ry.royalMpRole === "Chief Minister / Cabinet Minister" ? "CM ✓" : formatMoney(200000, p.countryId)}</div>
+          </button>
+          <button class="action-row" id="annadanamBtn" ${state.flags.usedActionsThisYear.annadanam ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Royal Annadanam &amp; Temple Heritage Trust</strong><span>Public Approval +10% · Reputation +7</span></div>
+            <div class="action-row-meta">${state.flags.usedActionsThisYear.annadanam ? "Funded" : formatMoney(85000, p.countryId)}</div>
+          </button>
           ${!state.partner ? `<button class="action-row" id="marryRoyalBtn2" ${p.age < 18 ? "disabled" : ""}>
             <div class="action-row-main"><strong>Royal Alliance Marriage</strong><span>Marry into a sister Princely House</span></div>
             <div class="action-row-meta">Alliance 👑</div>
@@ -1356,6 +1376,35 @@ function renderSheetPanel(panel) {
       const r = launchRoyalPoloCup(state);
       toast(r.msg, r.ok ? "gold" : "bad");
       if (r.ok) addLog(state, r.msg, "gold", "Polo");
+      saveGame(state); renderAll();
+    };
+    const rmus = $("royalMuseumBtn");
+    if (rmus) rmus.onclick = () => {
+      const r = openRoyalMuseum(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Museum");
+      saveGame(state); renderAll();
+    };
+    const rdoc = $("royalDocuBtn");
+    if (rdoc) rdoc.onclick = () => {
+      const r = signRoyalDocuseries(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Netflix");
+      saveGame(state); renderAll();
+    };
+    const rpol = $("royalPolBtn");
+    if (rpol) rpol.onclick = () => {
+      const r = runRoyalPolitics(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      addLog(state, r.msg, r.ok ? "gold" : "bad", "Politics");
+      saveGame(state); renderAll();
+    };
+    const ann = $("annadanamBtn");
+    if (ann) ann.onclick = () => {
+      if (!useActionOnce("annadanam")) return;
+      const r = hostRoyalAnnadanam(state);
+      toast(r.msg, r.ok ? "good" : "bad");
+      if (r.ok) addLog(state, r.msg, "good", "Trust");
       saveGame(state); renderAll();
     };
     const mrb2 = $("marryRoyalBtn2");

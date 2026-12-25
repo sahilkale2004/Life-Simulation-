@@ -1,8 +1,8 @@
 {
   "app": "Crease & Crown",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "build": "2026.12.25",
-  "storageBytes": 480000,
+  "storageBytes": 495000,
   "gameUrl": "https://sahilkale2004.github.io/Life-Simulation-/index.html",
   "files": [
     "index.html",
@@ -35,6 +35,7 @@
     "src/indianRoyalty.js"
   ],
   "changelog": [
+    "v1.7.0: Royal Politics (MP/CM), Palace Museum & Vintage Car Concours, Netflix Royals Docuseries, Annadanam Temple Trust & Multi-Gen Royal Succession.",
     "v1.6.0: Indian Royalty & Princely Dynasty — 7 Royal Houses (Mewar, Jaipur, Jodhpur, Baroda, Mysore, Pataudi, Travancore), Rajyabhishek Coronation, Palace Heritage Hotels, Royal Durbar, Polo Cup, Toshakhana Jewels & Royal Alliance Marriages.",
     "v1.5.0: Indian Life Pack — Underworld/Tihar Jail & Bail, Rishikesh Yoga/Ayurveda/Longevity, Indian Dating App & Udaipur Royal Wedding, Bandra/DLF Real Estate Flipping & Shark Tank -> NSE/BSE Startup IPO.",
     "v1.4.0: Age- & Degree-Gated Real-Life Careers, Age-18 Graduation Path Picker, Teen Jobs, Student Loans, Layoffs, Pensions & 5 New Careers (Scientist, Architect, Chef, Military, Creator).",

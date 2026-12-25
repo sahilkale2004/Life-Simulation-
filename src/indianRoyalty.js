@@ -40,6 +40,10 @@ export function ensureRoyaltyFields(state) {
       poloClubActive: false,
       treasures: [],
       durbarsHosted: 0,
+      museumOpen: false,
+      docuseriesSold: false,
+      royalMpRole: null,
+      annadanamCount: 0,
     };
   }
   return state.royalty;
@@ -157,6 +161,59 @@ export function marryIntoRoyalty(state) {
   return { ok: true, msg: `👑 Royal Alliance! Married ${sp.name} of ${sp.house}! Welcome to Indian Royalty.` };
 }
 
+export function openRoyalMuseum(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return { ok: false, msg: "Royal Palace required." };
+  if (r.museumOpen) return { ok: false, msg: "Royal Museum & Concours already open." };
+  const cost = 900000;
+  if (state.player.cashUsd < cost) return { ok: false, msg: `Need ${formatMoney(cost, state.player.countryId)}.` };
+  state.player.cashUsd -= cost;
+  r.museumOpen = true;
+  r.heritageIncomeUsd += 780000;
+  r.publicApproval = clamp(r.publicApproval + 7);
+  return { ok: true, msg: `🖼️ Opened the ${r.houseName} Museum & Vintage Car Concours! +${formatMoney(780000, state.player.countryId)}/yr.` };
+}
+
+export function signRoyalDocuseries(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return { ok: false, msg: "Royal lineage required." };
+  if (r.docuseriesSold) return { ok: false, msg: "Docuseries already released." };
+  r.docuseriesSold = true;
+  const payout = 1600000;
+  state.player.cashUsd += payout;
+  state.player.fame = clamp(state.player.fame + 12);
+  r.prestige = clamp(r.prestige + 4);
+  return { ok: true, msg: `📺 Released Netflix "Fabulous Lives of Indian Royals" featuring ${r.houseName}! Paid ${formatMoney(payout, state.player.countryId)}.` };
+}
+
+export function runRoyalPolitics(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return { ok: false, msg: "Royal lineage required." };
+  if (state.player.age < 25) return { ok: false, msg: "Minimum age 25 required to contest elections." };
+  const cost = 200000;
+  if (state.player.cashUsd < cost) return { ok: false, msg: `Campaign requires ${formatMoney(cost, state.player.countryId)}.` };
+  state.player.cashUsd -= cost;
+  if (Math.random() < 0.78) {
+    r.royalMpRole = r.royalMpRole === "Member of Parliament" ? "Chief Minister / Cabinet Minister" : "Member of Parliament";
+    r.heritageIncomeUsd += 250000;
+    r.publicApproval = clamp(r.publicApproval + 8);
+    return { ok: true, msg: `🏛️ LANDSLIDE VICTORY! Elected as ${r.royalMpRole} on your Royal Dynasty wave!` };
+  }
+  return { ok: false, msg: "🗳️ Narrowly lost the constituency race despite strong royal support." };
+}
+
+export function hostRoyalAnnadanam(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return { ok: false, msg: "Royal House required." };
+  const cost = 85000;
+  if (state.player.cashUsd < cost) return { ok: false, msg: `Need ${formatMoney(cost, state.player.countryId)}.` };
+  state.player.cashUsd -= cost;
+  r.annadanamCount += 1;
+  r.publicApproval = clamp(r.publicApproval + 10);
+  state.player.reputation = clamp(state.player.reputation + 7);
+  return { ok: true, msg: `🙏 Funded Royal Annadanam & Temple Heritage Trust (#${r.annadanamCount})! Public Approval ${r.publicApproval}%.` };
+}
+
 export function tickRoyaltyYear(state) {
   const r = ensureRoyaltyFields(state);
   if (!r.isRoyal) return [];
@@ -173,6 +230,9 @@ export function tickRoyaltyYear(state) {
     state.player.cashUsd -= fee;
     r.publicApproval = clamp(r.publicApproval - 4);
     logs.push(`⚖️ Extended royal relatives filed a Palace Trust partition suit — spent <strong>${formatMoney(fee, state.player.countryId)}</strong> defending your estate.`);
+  } else if (Math.random() < 0.08) {
+    r.prestige = clamp(r.prestige - 3);
+    logs.push(`📸 Royal Intrigue: A distant claimant challenged your ${r.houseName} title in the High Court — dismissed after public backing!`);
   }
   return logs;
 }

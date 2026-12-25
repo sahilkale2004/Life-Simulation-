@@ -23,7 +23,7 @@ import { ensureDramaFields } from "./dramaAndLaw.js";
 import { ensureEmpireWorldFields } from "./empireAndWorld.js";
 import { ensureAltCareerFields, switchCareerTrack } from "./alternateCareers.js";
 import { ensureIndianPackFields } from "./indianLifePack.js";
-import { ensureRoyaltyFields, initRoyalBirth } from "./indianRoyalty.js";
+import { INDIAN_ROYAL_HOUSES, ensureRoyaltyFields, initRoyalBirth } from "./indianRoyalty.js";
 
 const SAVE_KEY = "crease_and_crown_save_v1";
 
@@ -730,6 +730,13 @@ export function continueAsChild(state, kidIndex) {
   if (state.deep) {
     state.deep.extraLeaguesThisYear = [];
     state.deep.governanceRole = null;
+  }
+  if (state.royalty && state.royalty.isRoyal) {
+    const hObj = INDIAN_ROYAL_HOUSES.find((h) => h.id === state.royalty.houseId);
+    state.royalty.title = age >= 25 ? (hObj?.titleMale || "Maharaja") : (hObj?.heirTitle || "Yuvraj");
+    state.royalty.durbarsHosted = 0;
+    state.royalty.docuseriesSold = false;
+    state.royalty.royalMpRole = null;
   }
   if (state.v12) {
     state.v12.trophyCabinet = [];
