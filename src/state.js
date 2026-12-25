@@ -24,6 +24,7 @@ import { ensureEmpireWorldFields } from "./empireAndWorld.js";
 import { ensureAltCareerFields, switchCareerTrack } from "./alternateCareers.js";
 import { ensureIndianPackFields } from "./indianLifePack.js";
 import { INDIAN_ROYAL_HOUSES, ascendRoyalThrone, ensureRoyaltyFields, initRoyalBirth } from "./indianRoyalty.js";
+import { RETAINED_LAWYERS, ensureDeepCareerFields } from "./careerDeepDive.js";
 
 const SAVE_KEY = "crease_and_crown_save_v1";
 
@@ -298,6 +299,7 @@ export function ensureEstateFields(state) {
   ensureAltCareerFields(state);
   ensureIndianPackFields(state);
   ensureRoyaltyFields(state);
+  ensureDeepCareerFields(state);
   return state;
 }
 
@@ -391,7 +393,8 @@ export function getAnnualIncomeBreakdown(state) {
     ? ((state.altCareer.salaryUsd || 0) + (state.altCareer.royaltiesUsd || 0) + (state.altCareer.pensionUsd || 0))
     : ((state.altCareer?.teenJob ? (state.altCareer.salaryUsd || 0) : 0));
   const royIncome = state.royalty?.isRoyal ? (state.royalty.heritageIncomeUsd || 0) : 0;
-  const postCareer = (state.retired && state.postCareer ? state.postCareer.salaryUsd : 0) + govSalary + commSalary + polSalary + altIncome + royIncome;
+  const clinicInc = state.careerDeep?.privateClinic ? 450000 : 0;
+  const postCareer = (state.retired && state.postCareer ? state.postCareer.salaryUsd : 0) + govSalary + commSalary + polSalary + altIncome + royIncome + clinicInc;
   const gross = domestic + franchise + central + sponsors + assets + socialIncome + Math.max(0, empireProfit) + spouseIncome + postCareer;
   const empireLoss = empireProfit < 0 ? Math.abs(empireProfit) : 0;
   const relocTaxMult = (state.deep?.taxMult ?? 1.0) * (state.v12?.bankingMode === "offshore" ? 0.75 : 1.0);

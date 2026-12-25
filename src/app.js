@@ -188,6 +188,18 @@ import {
   signRoyalDocuseries,
   tickRoyaltyYear,
 } from "./indianRoyalty.js";
+import {
+  LEGAL_CASES,
+  RETAINED_LAWYERS,
+  SURGERIES_LIST,
+  argueCourtCase,
+  ensureDeepCareerFields,
+  openPrivateClinic,
+  performSurgeryAction,
+  retainPersonalLawyer,
+  runCeoBoardroomAction,
+  runTrackSignatureAction,
+} from "./careerDeepDive.js";
 
 let state = null;
 let activePanel = null;
@@ -1702,6 +1714,53 @@ function renderSheetPanel(panel) {
             </div>
           </div>
         ` : ""}
+        ${ac.track === "lawyer" ? (() => {
+          const cd = ensureDeepCareerFields(state);
+          return `<div class="panel-section">
+            <h3>⚖️ Courtroom Trials &amp; Cases (${cd.casesWon}W – ${cd.casesLost}L)</h3>
+            <div class="action-list">
+              ${LEGAL_CASES.map((cs) => `<div class="action-row" style="cursor:default;flex-wrap:wrap">
+                <div class="action-row-main" style="flex:1;min-width:155px"><strong>${cs.name}</strong><span>Fee: ${formatMoney(cs.feeUsd, p.countryId)} · Rep +${cs.repGain}</span></div>
+                <div style="display:flex;gap:5px">
+                  <button class="btn btn-sm btn-emerald" data-case="${cs.id}" data-strat="cross">Argue Trial</button>
+                  <button class="btn btn-sm btn-gold" data-case="${cs.id}" data-strat="settle">Settle</button>
+                </div>
+              </div>`).join("")}
+            </div>
+          </div>`;
+        })() : ""}
+        ${ac.track === "doctor" ? (() => {
+          const cd = ensureDeepCareerFields(state);
+          return `<div class="panel-section">
+            <h3>🩺 High-Stakes Surgeries (${cd.surgeriesDone} Done)</h3>
+            <div class="action-list">
+              ${SURGERIES_LIST.map((sg) => `<button class="action-row" data-surg="${sg.id}">
+                <div class="action-row-main"><strong>${sg.name}</strong><span>Merit Bonus +${formatMoney(sg.bonusUsd, p.countryId)} · Rep +${sg.rep}</span></div>
+                <div class="action-row-meta">Operate</div>
+              </button>`).join("")}
+              <button class="action-row" id="openClinicBtn" ${cd.privateClinic ? "disabled" : ""}>
+                <div class="action-row-main"><strong>Open Private Specialty Clinic</strong><span>Generates +${formatMoney(450000, p.countryId)}/yr passive income</span></div>
+                <div class="action-row-meta">${cd.privateClinic ? "Owned ✓" : formatMoney(1800000, p.countryId)}</div>
+              </button>
+            </div>
+          </div>`;
+        })() : ""}
+        ${ac.track === "ceo" ? `<div class="panel-section">
+          <h3>🦈 CEO Boardroom &amp; M&amp;A</h3>
+          <div class="action-list">
+            <button class="action-row" data-ceomove="earnings"><div class="action-row-main"><strong>Host Quarterly Earnings Call</strong><span>Beat guidance for RSU stock bonus</span></div><div class="action-row-meta">Present</div></button>
+            <button class="action-row" data-ceomove="ma"><div class="action-row-main"><strong>Execute Hostile M&amp;A Takeover</strong><span>Warchest ${formatMoney(750000, p.countryId)} · High synergy payout</span></div><div class="action-row-meta">Acquire</div></button>
+          </div>
+        </div>` : ""}
+        ${["pilot", "scientist", "architect", "chef", "military", "creator", "musician"].includes(ac.track) ? `<div class="panel-section">
+          <h3>⭐ Signature Career Milestone</h3>
+          <div class="action-list">
+            <button class="action-row" id="sigCareerBtn">
+              <div class="action-row-main"><strong>Execute Signature ${esc(trInfo.name)} Action</strong><span>Checkrides, Patents, Mega-Towers, Michelin Pop-Ups, Ops, Viral Drops or 100% Masters</span></div>
+              <div class="action-row-meta">Execute →</div>
+            </button>
+          </div>
+        </div>` : ""}
         <div class="panel-section">
           <h3>🎓 University, Degrees &amp; Student Loans</h3>
           <div class="action-list">
@@ -1783,6 +1842,44 @@ function renderSheetPanel(panel) {
         const r2 = retireWithPension(state);
         toast(r2.msg, r2.ok ? "gold" : "bad");
         if (r2.ok) addLog(state, r2.msg, "gold", "Pension");
+        saveGame(state); renderAll();
+      };
+      body.querySelectorAll("[data-case]").forEach((btn) => {
+        btn.onclick = () => {
+          const r2 = argueCourtCase(state, btn.dataset.case, btn.dataset.strat);
+          toast(r2.msg, r2.ok ? "gold" : "bad");
+          addLog(state, r2.msg, r2.ok ? "gold" : "bad", "Courtroom");
+          saveGame(state); renderAll();
+        };
+      });
+      body.querySelectorAll("[data-surg]").forEach((btn) => {
+        btn.onclick = () => {
+          const r2 = performSurgeryAction(state, btn.dataset.surg);
+          toast(r2.msg, r2.ok ? "good" : "bad");
+          addLog(state, r2.msg, r2.ok ? "good" : "bad", "Surgery");
+          saveGame(state); renderAll();
+        };
+      });
+      const ocb = $("openClinicBtn");
+      if (ocb) ocb.onclick = () => {
+        const r2 = openPrivateClinic(state);
+        toast(r2.msg, r2.ok ? "gold" : "bad");
+        if (r2.ok) addLog(state, r2.msg, "gold", "Hospital");
+        saveGame(state); renderAll();
+      };
+      body.querySelectorAll("[data-ceomove]").forEach((btn) => {
+        btn.onclick = () => {
+          const r2 = runCeoBoardroomAction(state, btn.dataset.ceomove);
+          toast(r2.msg, r2.ok ? "gold" : "bad");
+          addLog(state, r2.msg, r2.ok ? "gold" : "bad", "Boardroom");
+          saveGame(state); renderAll();
+        };
+      });
+      const scb = $("sigCareerBtn");
+      if (scb) scb.onclick = () => {
+        const r2 = runTrackSignatureAction(state);
+        toast(r2.msg, r2.ok ? "gold" : "bad");
+        if (r2.ok) addLog(state, r2.msg, "gold", "Career");
         saveGame(state); renderAll();
       };
       body.querySelectorAll("[data-degree]").forEach((btn) => {
@@ -3375,6 +3472,19 @@ function renderSheetPanel(panel) {
         </div>
       </div>
       <div class="panel-section">
+        <h3>⚖️ Retain Personal Legal Team</h3>
+        <div class="action-list">
+          ${RETAINED_LAWYERS.map((lw) => {
+            const cd = ensureDeepCareerFields(state);
+            const hired = cd.retainedLawyers.includes(lw.id);
+            return `<button class="action-row" data-retlw="${lw.id}" ${hired || p.cashUsd < lw.annualUsd ? "disabled" : ""}>
+              <div class="action-row-main"><strong>${lw.name}</strong><span>${lw.desc}</span></div>
+              <div class="action-row-meta">${hired ? "Retained ✓" : formatMoney(lw.annualUsd, p.countryId) + "/yr"}</div>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>
+      <div class="panel-section">
         <h3>Lifestyle &amp; Recovery</h3>
         <div class="action-list">
           <button class="action-row" data-life="spa" ${state.flags.usedActionsThisYear.life_spa || p.cashUsd < 1500 ? "disabled" : ""}>
@@ -3606,6 +3716,14 @@ function renderSheetPanel(panel) {
       });
     });
     const trustBtn = $("trustBtn");
+    body.querySelectorAll("[data-retlw]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = retainPersonalLawyer(state, btn.dataset.retlw);
+        toast(r.msg, r.ok ? "good" : "bad");
+        if (r.ok) addLog(state, r.msg, "good", "Legal");
+        saveGame(state); renderAll();
+      };
+    });
     body.querySelectorAll("[data-matchprof]").forEach((btn) => {
       btn.onclick = () => {
         const r = matchDatingProfile(state, Number(btn.dataset.matchprof));
