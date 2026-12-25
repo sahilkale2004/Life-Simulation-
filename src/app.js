@@ -170,6 +170,16 @@ import {
   renovateAndFlipRental,
   tickIndianPackYear,
 } from "./indianLifePack.js";
+import {
+  ROYAL_TREASURES,
+  buyRoyalTreasure,
+  convertPalaceHotel,
+  ensureRoyaltyFields,
+  hostRoyalDurbar,
+  launchRoyalPoloCup,
+  marryIntoRoyalty,
+  tickRoyaltyYear,
+} from "./indianRoyalty.js";
 
 let state = null;
 let activePanel = null;
@@ -345,7 +355,8 @@ function renderAll() {
   const r = getRole(p.role);
 
   $("avatarBadge").textContent = getInitials(p.name);
-  $("hudName").textContent = p.name;
+  const ryHud = ensureRoyaltyFields(state);
+  $("hudName").textContent = ryHud.isRoyal && ryHud.title ? `${ryHud.title} ${p.name}` : p.name;
   $("hudFlag").textContent = c.code;
   const acHud = ensureAltCareerFields(state);
   $("hudSubtitle").textContent = acHud.track !== "cricket"
@@ -591,6 +602,8 @@ function ageUp() {
   altLogs.forEach((al) => addLog(state, al, "gold", "Career"));
   const indLogs = tickIndianPackYear(state);
   indLogs.forEach((il) => addLog(state, il, il.includes("⛓️") ? "bad" : "good", "Life"));
+  const royLogs = tickRoyaltyYear(state);
+  royLogs.forEach((rl) => addLog(state, rl, rl.includes("⚖️") ? "bad" : "gold", "Royalty"));
 
   // BitLife-style Age 18 Graduation: Choose Your Real-Life Career Path!
   if (p.age === 18 && !ensureAltCareerFields(state).careerChosenAt18) {
@@ -1256,6 +1269,110 @@ function renderSheetPanel(panel) {
 
   if (["empire", "streaming", "labs", "zocial", "world"].includes(panel)) {
     renderEmpirePanel(panel, { state, body, title, toast, renderAll, useActionOnce });
+    return;
+  }
+
+  if (panel === "royalty") {
+    const ry = ensureRoyaltyFields(state);
+    title.textContent = ry.isRoyal ? `👑 ${ry.houseName}` : "👑 Indian Royalty & Princely Houses";
+    if (!ry.isRoyal) {
+      body.innerHTML = `
+        <div class="panel-section">
+          <h3>Enter an Indian Royal Dynasty</h3>
+          <div class="log-entry">You were born a commoner, but you can still marry into one of India's historic Princely Houses (Jaipur, Mewar, Jodhpur, Pataudi, Mysore, Baroda)!</div>
+          <div class="action-list" style="margin-top:10px">
+            <button class="action-row" id="marryRoyalBtn" ${p.age < 18 ? "disabled" : ""}>
+              <div class="action-row-main"><strong>Arrange Royal Alliance Marriage</strong><span>Marry a Rajkumari / Nawabzadi &amp; inherit a Palace Title</span></div>
+              <div class="action-row-meta">${p.age < 18 ? "Age 18+" : "Propose 👑"}</div>
+            </button>
+          </div>
+        </div>`;
+      const mrb = $("marryRoyalBtn");
+      if (mrb) mrb.onclick = () => {
+        const r = marryIntoRoyalty(state);
+        toast(r.msg, "gold");
+        addLog(state, r.msg, "gold", "Royalty");
+        saveGame(state); renderAll();
+      };
+      return;
+    }
+    body.innerHTML = `
+      <div class="mini-stats-grid">
+        <div class="stat-box"><span>Title</span><strong>${esc(ry.title)}</strong></div>
+        <div class="stat-box"><span>Prestige</span><strong style="color:var(--gold)">${ry.prestige}%</strong></div>
+        <div class="stat-box"><span>Trust Yield</span><strong style="color:var(--emerald)">${formatMoney(ry.heritageIncomeUsd, p.countryId)}/yr</strong></div>
+      </div>
+      <div class="panel-section">
+        <h3>🏰 ${esc(ry.palaceName)} (Approval: ${ry.publicApproval}%)</h3>
+        <div class="action-list">
+          <button class="action-row" id="durbarBtn" ${state.flags.usedActionsThisYear.durbar ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Host Grand Dasara / Diwali Durbar</strong><span>Public Approval +9% · Prestige +5%</span></div>
+            <div class="action-row-meta">${state.flags.usedActionsThisYear.durbar ? "Hosted" : formatMoney(120000, p.countryId)}</div>
+          </button>
+          <button class="action-row" id="palaceHotelBtn" ${ry.hotelConverted ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Convert Wing to 7-Star Heritage Palace Hotel</strong><span>Adds +${formatMoney(2200000, p.countryId)}/yr passive income</span></div>
+            <div class="action-row-meta">${ry.hotelConverted ? "Operating ✓" : formatMoney(3500000, p.countryId)}</div>
+          </button>
+          <button class="action-row" id="poloCupBtn" ${state.flags.usedActionsThisYear.polo ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Host Royal Polo &amp; Maharaja Cricket Cup</strong><span>Prestige +7% · Fame +6 · Rep +5</span></div>
+            <div class="action-row-meta">${state.flags.usedActionsThisYear.polo ? "Hosted" : formatMoney(280000, p.countryId)}</div>
+          </button>
+          ${!state.partner ? `<button class="action-row" id="marryRoyalBtn2" ${p.age < 18 ? "disabled" : ""}>
+            <div class="action-row-main"><strong>Royal Alliance Marriage</strong><span>Marry into a sister Princely House</span></div>
+            <div class="action-row-meta">Alliance 👑</div>
+          </button>` : ""}
+        </div>
+      </div>
+      <div class="panel-section">
+        <h3>💎 Royal Toshakhana (Crown Treasures: ${ry.treasures.length})</h3>
+        <div class="action-list">
+          ${ROYAL_TREASURES.map((tr) => {
+            const owned = ry.treasures.includes(tr.name);
+            return `<button class="action-row" data-roytr="${tr.id}" ${owned || p.cashUsd < tr.costUsd ? "disabled" : ""}>
+              <div class="action-row-main"><strong>${tr.name}</strong><span>Prestige +${tr.prestige}%</span></div>
+              <div class="action-row-meta">${owned ? "In Vault ✓" : formatMoney(tr.costUsd, p.countryId)}</div>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>`;
+    const db = $("durbarBtn");
+    if (db) db.onclick = () => {
+      if (!useActionOnce("durbar")) return;
+      const r = hostRoyalDurbar(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Royalty");
+      saveGame(state); renderAll();
+    };
+    const phb = $("palaceHotelBtn");
+    if (phb) phb.onclick = () => {
+      const r = convertPalaceHotel(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Palace");
+      saveGame(state); renderAll();
+    };
+    const pcb = $("poloCupBtn");
+    if (pcb) pcb.onclick = () => {
+      if (!useActionOnce("polo")) return;
+      const r = launchRoyalPoloCup(state);
+      toast(r.msg, r.ok ? "gold" : "bad");
+      if (r.ok) addLog(state, r.msg, "gold", "Polo");
+      saveGame(state); renderAll();
+    };
+    const mrb2 = $("marryRoyalBtn2");
+    if (mrb2) mrb2.onclick = () => {
+      const r = marryIntoRoyalty(state);
+      toast(r.msg, "gold");
+      addLog(state, r.msg, "gold", "Royalty");
+      saveGame(state); renderAll();
+    };
+    body.querySelectorAll("[data-roytr]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = buyRoyalTreasure(state, btn.dataset.roytr);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Toshakhana");
+        saveGame(state); renderAll();
+      };
+    });
     return;
   }
 

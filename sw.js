@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Crease & Crown (PWA + Android WebView compatible)
-const CACHE_NAME = "crease-crown-v1.5.0";
+const CACHE_NAME = "crease-crown-v1.6.0";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -33,7 +33,8 @@ const APP_FILES = [
   "./src/dramaAndLaw.js",
   "./src/empireAndWorld.js",
   "./src/alternateCareers.js",
-  "./src/indianLifePack.js"
+  "./src/indianLifePack.js",
+  "./src/indianRoyalty.js"
 ];
 
 self.addEventListener("install", (event) => {

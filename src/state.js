@@ -23,6 +23,7 @@ import { ensureDramaFields } from "./dramaAndLaw.js";
 import { ensureEmpireWorldFields } from "./empireAndWorld.js";
 import { ensureAltCareerFields, switchCareerTrack } from "./alternateCareers.js";
 import { ensureIndianPackFields } from "./indianLifePack.js";
+import { ensureRoyaltyFields, initRoyalBirth } from "./indianRoyalty.js";
 
 const SAVE_KEY = "crease_and_crown_save_v1";
 
@@ -231,6 +232,11 @@ export function createNewGame({ name, countryId, city, role, batHand, bowlStyle,
   ensureDramaFields(state);
   ensureEmpireWorldFields(state);
   ensureAltCareerFields(state);
+  ensureIndianPackFields(state);
+  ensureRoyaltyFields(state);
+  if (background === "royal") {
+    initRoyalBirth(state);
+  }
   if (careerTrack && careerTrack !== "cricket") {
     if (age >= 18) switchCareerTrack(state, careerTrack, true);
   }
@@ -291,6 +297,7 @@ export function ensureEstateFields(state) {
   ensureEmpireWorldFields(state);
   ensureAltCareerFields(state);
   ensureIndianPackFields(state);
+  ensureRoyaltyFields(state);
   return state;
 }
 
@@ -383,7 +390,8 @@ export function getAnnualIncomeBreakdown(state) {
   const altIncome = (state.altCareer?.track && state.altCareer.track !== "cricket")
     ? ((state.altCareer.salaryUsd || 0) + (state.altCareer.royaltiesUsd || 0) + (state.altCareer.pensionUsd || 0))
     : ((state.altCareer?.teenJob ? (state.altCareer.salaryUsd || 0) : 0));
-  const postCareer = (state.retired && state.postCareer ? state.postCareer.salaryUsd : 0) + govSalary + commSalary + polSalary + altIncome;
+  const royIncome = state.royalty?.isRoyal ? (state.royalty.heritageIncomeUsd || 0) : 0;
+  const postCareer = (state.retired && state.postCareer ? state.postCareer.salaryUsd : 0) + govSalary + commSalary + polSalary + altIncome + royIncome;
   const gross = domestic + franchise + central + sponsors + assets + socialIncome + Math.max(0, empireProfit) + spouseIncome + postCareer;
   const empireLoss = empireProfit < 0 ? Math.abs(empireProfit) : 0;
   const relocTaxMult = (state.deep?.taxMult ?? 1.0) * (state.v12?.bankingMode === "offshore" ? 0.75 : 1.0);

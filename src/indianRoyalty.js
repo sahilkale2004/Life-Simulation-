@@ -1,0 +1,178 @@
+// v1.6.0 Indian Royalty & Princely Dynasty Simulator
+import { clamp, formatMoney, pickRandom, randInt } from "./data.js";
+
+export const INDIAN_ROYAL_HOUSES = [
+  { id: "mewar", name: "House of Mewar (Udaipur)", titleMale: "Maharana", heirTitle: "Yuvraj", palace: "City Palace & Lake Heritage", treasuryUsd: 45000000, annualYieldUsd: 2600000 },
+  { id: "jaipur", name: "House of Jaipur (Amber)", titleMale: "Maharaja", heirTitle: "Rajkumar", palace: "Rambagh & City Palace Trust", treasuryUsd: 38000000, annualYieldUsd: 2300000 },
+  { id: "jodhpur", name: "House of Marwar (Jodhpur)", titleMale: "Maharaja", heirTitle: "Yuvraj", palace: "Umaid Bhawan Heritage Wing", treasuryUsd: 52000000, annualYieldUsd: 3100000 },
+  { id: "baroda", name: "House of Baroda (Gaekwad)", titleMale: "Maharaja", heirTitle: "Shrimant Yuvraj", palace: "Laxmi Vilas Palace Estate", treasuryUsd: 60000000, annualYieldUsd: 3400000 },
+  { id: "mysore", name: "House of Mysore (Wadiyar)", titleMale: "Maharaja", heirTitle: "Yuvraj", palace: "Mysore Palace Royal Trust", treasuryUsd: 48000000, annualYieldUsd: 2800000 },
+  { id: "pataudi", name: "House of Pataudi", titleMale: "Nawab", heirTitle: "Sahibzada", palace: "Ibrahim Kothi (Pataudi Palace)", treasuryUsd: 24000000, annualYieldUsd: 1600000 },
+  { id: "travancore", name: "House of Travancore", titleMale: "Maharaja", heirTitle: "Elaya Raja", palace: "Kowdiar Palace Estate", treasuryUsd: 35000000, annualYieldUsd: 2100000 },
+];
+
+export const ROYAL_TREASURES = [
+  { id: "golconda", name: "Golconda Solitaire Necklace", costUsd: 3200000, prestige: 8 },
+  { id: "nizam_brooch", name: "Nizam Emerald & Pearl Brooch", costUsd: 1850000, prestige: 5 },
+  { id: "mewar_sword", name: "Ceremonial Gold-Hilt Talwar", costUsd: 950000, prestige: 4 },
+  { id: "royal_daimler", name: "1936 Maharaja Custom Rolls-Royce", costUsd: 2400000, prestige: 6 },
+];
+
+export const ROYAL_SPOUSES = [
+  { name: "Rajkumari Gayatri Devi", house: "Jaipur Royal Family", incomeUsd: 1400000 },
+  { name: "Nawabzadi Zara Ali Khan", house: "Bhopal-Pataudi Lineage", incomeUsd: 950000 },
+  { name: "Rajkumari Devika Rathore", house: "Marwar-Bikaner House", incomeUsd: 1200000 },
+  { name: "Yuvarani Ananya Wadiyar", house: "Mysore Royal Lineage", incomeUsd: 1350000 },
+];
+
+export function ensureRoyaltyFields(state) {
+  if (!state.royalty) {
+    state.royalty = {
+      isRoyal: false,
+      houseId: null,
+      houseName: null,
+      title: null, // e.g. Yuvraj -> Maharaja
+      palaceName: null,
+      prestige: 0, // 0-100
+      publicApproval: 65, // 0-100
+      heritageIncomeUsd: 0,
+      hotelConverted: false,
+      poloClubActive: false,
+      treasures: [],
+      durbarsHosted: 0,
+    };
+  }
+  return state.royalty;
+}
+
+export function initRoyalBirth(state, houseId = null) {
+  const r = ensureRoyaltyFields(state);
+  const house = INDIAN_ROYAL_HOUSES.find((h) => h.id === houseId) || pickRandom(INDIAN_ROYAL_HOUSES);
+  r.isRoyal = true;
+  r.houseId = house.id;
+  r.houseName = house.name;
+  r.title = state.player.age >= 25 ? house.titleMale : house.heirTitle;
+  r.palaceName = house.palace;
+  r.prestige = 78;
+  r.publicApproval = 74;
+  r.heritageIncomeUsd = house.annualYieldUsd;
+  state.player.cashUsd += Math.round(house.treasuryUsd * 0.25);
+  state.player.fame = clamp(state.player.fame + 35);
+  state.player.reputation = clamp(state.player.reputation + 15);
+  return r;
+}
+
+export function ascendRoyalThrone(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return null;
+  const house = INDIAN_ROYAL_HOUSES.find((h) => h.id === r.houseId);
+  if (!house || r.title === house.titleMale) return null;
+  r.title = house.titleMale;
+  r.prestige = clamp(r.prestige + 12);
+  const inheritance = Math.round(house.treasuryUsd * 0.5);
+  state.player.cashUsd += inheritance;
+  return `👑 CORONATION (Rajyabhishek): You ascended the Gaddi as **${r.title} of ${r.houseName}**! Inherited ${formatMoney(inheritance, state.player.countryId)} from the Royal Trust.`;
+}
+
+export function hostRoyalDurbar(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return { ok: false, msg: "Only members of a Royal House can host a Durbar." };
+  const cost = 120000;
+  if (state.player.cashUsd < cost) return { ok: false, msg: `Need ${formatMoney(cost, state.player.countryId)} for the Royal Durbar.` };
+  state.player.cashUsd -= cost;
+  r.durbarsHosted += 1;
+  r.publicApproval = clamp(r.publicApproval + 9);
+  r.prestige = clamp(r.prestige + 5);
+  state.player.fame = clamp(state.player.fame + 4);
+  return { ok: true, msg: `👑 Hosted the Grand Dasara/Diwali Durbar at ${r.palaceName}! Public Approval ${r.publicApproval}%, Prestige ${r.prestige}%.` };
+}
+
+export function convertPalaceHotel(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return { ok: false, msg: "No royal palace owned." };
+  if (r.hotelConverted) return { ok: false, msg: "Palace Heritage Hotel already operating." };
+  const cost = 3500000;
+  if (state.player.cashUsd < cost) return { ok: false, msg: `Restoration costs ${formatMoney(cost, state.player.countryId)}.` };
+  state.player.cashUsd -= cost;
+  r.hotelConverted = true;
+  r.heritageIncomeUsd += 2200000;
+  r.prestige = clamp(r.prestige + 6);
+  return { ok: true, msg: `🏰 Converted a wing of ${r.palaceName} into a 7-Star Heritage Palace Hotel! +${formatMoney(2200000, state.player.countryId)}/yr.` };
+}
+
+export function launchRoyalPoloCup(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return { ok: false, msg: "Royal patronage required." };
+  const cost = 280000;
+  if (state.player.cashUsd < cost) return { ok: false, msg: `Need ${formatMoney(cost, state.player.countryId)}.` };
+  state.player.cashUsd -= cost;
+  r.poloClubActive = true;
+  r.prestige = clamp(r.prestige + 7);
+  state.player.fame = clamp(state.player.fame + 6);
+  state.player.reputation = clamp(state.player.reputation + 5);
+  return { ok: true, msg: `🐎 Hosted the ${r.houseName} Royal Polo & Maharaja Cricket Cup! Elite society & Bollywood attended.` };
+}
+
+export function buyRoyalTreasure(state, treasureId) {
+  const r = ensureRoyaltyFields(state);
+  const tr = ROYAL_TREASURES.find((t) => t.id === treasureId);
+  if (!tr) return { ok: false, msg: "Treasure not found." };
+  if (r.treasures.includes(tr.name)) return { ok: false, msg: `Already in vault: ${tr.name}.` };
+  if (state.player.cashUsd < tr.costUsd) return { ok: false, msg: `Need ${formatMoney(tr.costUsd, state.player.countryId)}.` };
+  state.player.cashUsd -= tr.costUsd;
+  r.treasures.push(tr.name);
+  r.prestige = clamp(r.prestige + tr.prestige);
+  return { ok: true, msg: `💎 Acquired ${tr.name} for the Royal Toshakhana! Prestige +${tr.prestige}.` };
+}
+
+export function marryIntoRoyalty(state) {
+  const r = ensureRoyaltyFields(state);
+  const sp = pickRandom(ROYAL_SPOUSES);
+  state.partner = {
+    name: sp.name,
+    job: `Royal Scion (${sp.house})`,
+    age: Math.max(20, state.player.age + randInt(-2, 3)),
+    bond: 86,
+    married: true,
+    prenup: false,
+    isCeleb: true,
+    incomeUsd: sp.incomeUsd,
+    yearsTogether: 0,
+  };
+  if (!r.isRoyal) {
+    const house = pickRandom(INDIAN_ROYAL_HOUSES);
+    r.isRoyal = true;
+    r.houseId = house.id;
+    r.houseName = sp.house;
+    r.title = `Royal Consort (${sp.house})`;
+    r.palaceName = house.palace;
+    r.prestige = 68;
+    r.publicApproval = 70;
+    r.heritageIncomeUsd = Math.round(house.annualYieldUsd * 0.5);
+  } else {
+    r.prestige = clamp(r.prestige + 10);
+  }
+  state.player.fame = clamp(state.player.fame + 14);
+  state.player.happiness = clamp(state.player.happiness + 12);
+  return { ok: true, msg: `👑 Royal Alliance! Married ${sp.name} of ${sp.house}! Welcome to Indian Royalty.` };
+}
+
+export function tickRoyaltyYear(state) {
+  const r = ensureRoyaltyFields(state);
+  if (!r.isRoyal) return [];
+  const logs = [];
+  if (state.player.age === 25) {
+    const coro = ascendRoyalThrone(state);
+    if (coro) logs.push(coro);
+  }
+  if (r.heritageIncomeUsd > 0) {
+    logs.push(`🏰 Royal Palace Trust & Heritage yielded <strong>+${formatMoney(r.heritageIncomeUsd, state.player.countryId)}</strong>.`);
+  }
+  if (Math.random() < 0.09) {
+    const fee = 240000;
+    state.player.cashUsd -= fee;
+    r.publicApproval = clamp(r.publicApproval - 4);
+    logs.push(`⚖️ Extended royal relatives filed a Palace Trust partition suit — spent <strong>${formatMoney(fee, state.player.countryId)}</strong> defending your estate.`);
+  }
+  return logs;
+}
