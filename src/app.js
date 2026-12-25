@@ -200,6 +200,17 @@ import {
   runCeoBoardroomAction,
   runTrackSignatureAction,
 } from "./careerDeepDive.js";
+import {
+  SECURITY_VEHICLES,
+  STAFF_CATALOG,
+  buySecurityVehicle,
+  ensureLifeExpFields,
+  getSecurityRating,
+  hireOrFireStaff,
+  tickLifeExperienceYear,
+  toggleHealthInsurance,
+  treatMedicalCondition,
+} from "./lifeExperience.js";
 
 let state = null;
 let activePanel = null;
@@ -407,6 +418,13 @@ function renderAll() {
 
   $("ageUpBtn").disabled = !state.alive;
   $("ageBtnLabel").textContent = state.alive ? "Age" : "End";
+  const fab = $("fastAgeBtn");
+  if (fab) {
+    fab.classList.toggle("hidden", !state.alive || (p.age >= 12 && p.age < 60));
+    fab.onclick = () => {
+      for (let i = 0; i < 5 && state.alive && !modalOpen; i++) ageUp();
+    };
+  }
 
   renderSeasonBanner();
   renderFanTicker();
@@ -439,8 +457,9 @@ function renderFanTicker() {
   const bar = $("fanTickerBar");
   if (!bar) return;
   const v = ensureEmpireWorldFields(state);
-  const line = (v.fanTicker && v.fanTicker[0]) || "@CricketPulse: Matchday buzz building!";
-  bar.innerHTML = `<span class="ticker-badge">LIVE</span><span>${esc(line)}</span>`;
+  const le = ensureLifeExpFields(state);
+  const line = le.latestNews || (v.fanTicker && v.fanTicker[0]) || "@CricketPulse: Matchday buzz building!";
+  bar.innerHTML = `<span class="ticker-badge">NEWS</span><span>${esc(line)}</span>`;
 }
 
 function renderSeasonBanner() {
@@ -624,6 +643,8 @@ function ageUp() {
   indLogs.forEach((il) => addLog(state, il, il.includes("⛓️") ? "bad" : "good", "Life"));
   const royLogs = tickRoyaltyYear(state);
   royLogs.forEach((rl) => addLog(state, rl, rl.includes("⚖️") ? "bad" : "gold", "Royalty"));
+  const leLogs = tickLifeExperienceYear(state);
+  leLogs.forEach((ll) => addLog(state, ll, ll.includes("🚨") || ll.includes("🩺") ? "bad" : "good", "Life"));
 
   // BitLife-style Age 18 Graduation: Choose Your Real-Life Career Path!
   if (p.age === 18 && !ensureAltCareerFields(state).careerChosenAt18) {
@@ -1527,8 +1548,21 @@ function renderSheetPanel(panel) {
         </div>
       </div>
       <div class="panel-section">
-        <h3>🧘 Wellness, Ayurveda &amp; Longevity</h3>
+        <h3>🧘 Wellness, Ayurveda &amp; Health Insurance</h3>
         <div class="action-list">
+          ${(() => {
+            const le = ensureLifeExpFields(state);
+            return `
+              <button class="action-row" id="healthInsBtn">
+                <div class="action-row-main"><strong>Health Insurance Plan (${le.hasHealthInsurance ? "Active ✓" : "Inactive"})</strong><span>$6,000/yr · Covers 85% of medical bills</span></div>
+                <div class="action-row-meta">${le.hasHealthInsurance ? "Cancel" : "Enroll"}</div>
+              </button>
+              ${le.medicalCondition ? `<button class="action-row" id="treatMedBtn">
+                <div class="action-row-main"><strong style="color:var(--danger)">Treat: ${esc(le.medicalCondition)}</strong><span>Specialist hospital treatment (Health +12)</span></div>
+                <div class="action-row-meta">Treat Now</div>
+              </button>` : ""}
+            `;
+          })()}
           <button class="action-row" data-well="yoga"><div class="action-row-main"><strong>Rishikesh Yoga &amp; Ayurveda Retreat</strong><span>Health +8, Happiness +8</span></div><div class="action-row-meta">${formatMoney(18000, p.countryId)}</div></button>
           <button class="action-row" data-well="therapy"><div class="action-row-main"><strong>Confidential Therapy Session</strong><span>Clear burnout · Happiness +10</span></div><div class="action-row-meta">${formatMoney(12000, p.countryId)}</div></button>
           <button class="action-row" data-well="cosmetic"><div class="action-row-main"><strong>Celebrity Grooming &amp; Hair Restoration</strong><span>Fame +4, Happiness +6</span></div><div class="action-row-meta">${formatMoney(35000, p.countryId)}</div></button>
@@ -1589,6 +1623,19 @@ function renderSheetPanel(panel) {
       const r = sellBiopicRights(state);
       toast(r.msg, r.ok ? "gold" : "bad");
       if (r.ok) addLog(state, r.msg, "gold", "Biopic");
+      saveGame(state); renderAll();
+    };
+    const hib = $("healthInsBtn");
+    if (hib) hib.onclick = () => {
+      const r = toggleHealthInsurance(state);
+      toast(r.msg, "good");
+      saveGame(state); renderAll();
+    };
+    const tmb = $("treatMedBtn");
+    if (tmb) tmb.onclick = () => {
+      const r = treatMedicalCondition(state);
+      toast(r.msg, r.ok ? "good" : "bad");
+      if (r.ok) addLog(state, r.msg, "good", "Medical");
       saveGame(state); renderAll();
     };
     body.querySelectorAll("[data-well]").forEach((btn) => {
@@ -2874,6 +2921,36 @@ function renderSheetPanel(panel) {
                     </button>`}
                   </div>
                 </div>
+                ${(() => {
+                  const le = ensureLifeExpFields(state);
+                  const secRating = getSecurityRating(state);
+                  return `
+                    <div class="panel-section">
+                      <h3>🛡️ VIP Staff, Drivers &amp; Bodyguards (Security: ${secRating}% · CIBIL: ${le.creditScore})</h3>
+                      <div class="action-list">
+                        ${STAFF_CATALOG.map((stf) => {
+                          const hired = le.staff.includes(stf.id);
+                          return `<button class="action-row" data-staff="${stf.id}">
+                            <div class="action-row-main"><strong>${stf.name}</strong><span>${stf.desc}</span></div>
+                            <div class="action-row-meta">${hired ? "Hired ✓ (Fire)" : formatMoney(stf.annualUsd, p.countryId) + "/yr"}</div>
+                          </button>`;
+                        }).join("")}
+                      </div>
+                    </div>
+                    <div class="panel-section">
+                      <h3>🚙 Armored &amp; Security Convoy Vehicles</h3>
+                      <div class="action-list">
+                        ${SECURITY_VEHICLES.map((vh) => {
+                          const owned = le.securityVehicles.some((v) => v.id === vh.id);
+                          return `<button class="action-row" data-secveh="${vh.id}" ${owned || p.cashUsd < vh.costUsd ? "disabled" : ""}>
+                            <div class="action-row-main"><strong>${vh.name}</strong><span>Security +${vh.securityPts}% · Upkeep ${formatMoney(vh.upkeepUsd, p.countryId)}/yr</span></div>
+                            <div class="action-row-meta">${owned ? "Owned ✓" : formatMoney(vh.costUsd, p.countryId)}</div>
+                          </button>`;
+                        }).join("")}
+                      </div>
+                    </div>
+                  `;
+                })()}
               `;
             })()}
           `;
@@ -3094,6 +3171,22 @@ function renderSheetPanel(panel) {
       if (r.ok) addLog(state, r.msg, "gold", "Startup");
       saveGame(state); renderAll();
     };
+    body.querySelectorAll("[data-staff]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = hireOrFireStaff(state, btn.dataset.staff);
+        toast(r.msg, "good");
+        addLog(state, r.msg, "neutral", "Staff");
+        saveGame(state); renderAll();
+      };
+    });
+    body.querySelectorAll("[data-secveh]").forEach((btn) => {
+      btn.onclick = () => {
+        const r = buySecurityVehicle(state, btn.dataset.secveh);
+        toast(r.msg, r.ok ? "gold" : "bad");
+        if (r.ok) addLog(state, r.msg, "gold", "Security");
+        saveGame(state); renderAll();
+      };
+    });
 
     body.querySelectorAll("[data-buy-stk]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -3880,8 +3973,20 @@ function renderSheetPanel(panel) {
       ${(() => {
         const me = ensureMatchEngineFields(state);
         const ew = ensureEmpireWorldFields(state);
+        const le = ensureLifeExpFields(state);
+        const cd = ensureDeepCareerFields(state);
+        const ry = ensureRoyaltyFields(state);
         const rv = ew.rivalProdigy;
         return `
+          <div class="panel-section">
+            <h3>📜 Life Legacy Summary</h3>
+            <div class="mini-stats-grid">
+              <div class="stat-box"><span>CIBIL Score</span><strong>${le.creditScore}</strong></div>
+              <div class="stat-box"><span>Security</span><strong>${getSecurityRating(state)}%</strong></div>
+              <div class="stat-box"><span>Court W-L</span><strong>${cd.casesWon}-${cd.casesLost}</strong></div>
+            </div>
+            ${ry.isRoyal ? `<div class="log-entry gold" style="margin-top:6px">👑 <strong>${esc(ry.title)}</strong> of ${esc(ry.houseName)} · Prestige ${ry.prestige}%</div>` : ""}
+          </div>
           <div class="panel-section">
             <h3>🥇 AI Rival Prodigy, State Honors &amp; Olympics</h3>
             <div class="log-entry cricket">

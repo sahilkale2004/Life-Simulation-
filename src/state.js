@@ -25,6 +25,7 @@ import { ensureAltCareerFields, switchCareerTrack } from "./alternateCareers.js"
 import { ensureIndianPackFields } from "./indianLifePack.js";
 import { INDIAN_ROYAL_HOUSES, ascendRoyalThrone, ensureRoyaltyFields, initRoyalBirth } from "./indianRoyalty.js";
 import { RETAINED_LAWYERS, ensureDeepCareerFields } from "./careerDeepDive.js";
+import { ensureLifeExpFields, getStaffAndSecurityCostUsd } from "./lifeExperience.js";
 
 const SAVE_KEY = "crease_and_crown_save_v1";
 
@@ -300,6 +301,7 @@ export function ensureEstateFields(state) {
   ensureIndianPackFields(state);
   ensureRoyaltyFields(state);
   ensureDeepCareerFields(state);
+  ensureLifeExpFields(state);
   return state;
 }
 
@@ -318,7 +320,8 @@ export function getNetWorthUsd(state) {
   const studioVal = state.altCareer?.studioValUsd || 0;
   const rentalVal = (state.indPack?.rentals || []).reduce((s, r) => s + (r.valueUsd || 0), 0);
   const startupVal = state.indPack?.startup ? Math.round(state.indPack.startup.valuationUsd * ((state.indPack.startup.equityPct || 50) / 100)) : 0;
-  return Math.round(state.player.cashUsd + assetValue + empireVal + stockVal + sisterVal + hobbyVal + vcVal + studioVal + rentalVal + startupVal - getTotalLiabilitiesUsd(state));
+  const secVehVal = (state.lifeExp?.securityVehicles || []).reduce((s, v) => s + (v.costUsd || 0), 0);
+  return Math.round(state.player.cashUsd + assetValue + empireVal + stockVal + sisterVal + hobbyVal + vcVal + studioVal + rentalVal + startupVal + secVehVal - getTotalLiabilitiesUsd(state));
 }
 
 export function getBattingAverage(st) {
@@ -402,7 +405,8 @@ export function getAnnualIncomeBreakdown(state) {
   const incomeTax = state.career.hasTaxAdvisor ? Math.round(rawIncomeTax * 0.85) : rawIncomeTax;
   const effTaxRate = gross > 0 ? Math.round((incomeTax / gross) * 100) : 0;
   const agentFee = Math.round((franchise + sponsors) * (state.career.agentCut || 0));
-  const upkeep = Math.round(state.assets.reduce((s, a) => s + (a.upkeepUsd || 0), 0) * Math.min(2.4, ec.cpi || 1));
+  const staffSecCost = getStaffAndSecurityCostUsd(state);
+  const upkeep = Math.round(state.assets.reduce((s, a) => s + (a.upkeepUsd || 0), 0) * Math.min(2.4, ec.cpi || 1)) + staffSecCost;
   const debtPayments = (state.liabilities || []).reduce(
     (s, l) => s + Math.min(l.balanceUsd + Math.round(l.balanceUsd * (l.rate || 0.06)), l.annualPaymentUsd || 0),
     0

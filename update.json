@@ -1,8 +1,8 @@
 {
   "app": "Crease & Crown",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "build": "2026.12.25",
-  "storageBytes": 540000,
+  "storageBytes": 580000,
   "gameUrl": "https://sahilkale2004.github.io/Life-Simulation-/index.html",
   "files": [
     "index.html",
@@ -33,9 +33,11 @@
     "src/alternateCareers.js",
     "src/indianLifePack.js",
     "src/indianRoyalty.js",
-    "src/careerDeepDive.js"
+    "src/careerDeepDive.js",
+    "src/lifeExperience.js"
   ],
   "changelog": [
+    "v2.0.0: VIP Staff (Drivers, Bodyguards, Chefs, PR, Butlers), Armored & Escort Security Vehicles, CIBIL Credit Score, Health Insurance & Medical Conditions, Macro News Ticker, Fast-Sim +5 Yrs & Life Legacy Summary.",
     "v1.9.0: Lawyers & Deep Career Realism — Interactive Courtroom Trials, Personal Legal Counsel Retainers, High-Stakes Surgeries & Private Clinic, CEO Boardroom M&A, Pilot Type Ratings, Science Patents & Signature Career Milestones.",
     "v1.8.0: True Royal Succession (ascend to King/Nawab when reigning parent dies or abdicates, or abdicate to your own heir), plus Hired Criminals (Supari Hitmen, Cyber Hackers, Corrupt Inspectors, Smugglers) & Prison Break.",
     "v1.7.0: Royal Politics (MP/CM), Palace Museum & Vintage Car Concours, Netflix Royals Docuseries, Annadanam Temple Trust & Multi-Gen Royal Succession.",
